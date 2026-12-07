@@ -1,21 +1,79 @@
 [
- {"id":"place-order","title":"Customer places an order","summary":"From tapping 'Place order' to the confirmation email.",
-  "steps":[
-   {"m":"com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)","text":"The app sends the order to POST /api/orders."},
-   {"m":"com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)","text":"The order service takes over and runs every step inside one database transaction."},
-   {"m":"com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)","text":"The cart and quantities are checked."},
-   {"m":"com.acme.shop.customer.CustomerService#getCustomer(Long)","text":"The customer is loaded (needed for payment)."},
-   {"m":"com.acme.shop.inventory.InventoryService#reserve(List)","text":"Stock is reserved so nobody else can buy the same items."},
-   {"m":"com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)","text":"The customer is charged and the attempt is recorded."},
-   {"m":"com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)","text":"The actual charge happens at Razorpay over HTTP. If it fails, stock is released and an error is returned."},
-   {"m":"com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)","text":"After saving, an 'order placed' message goes to Kafka."},
-   {"m":"com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)","text":"Notifications picks up the message separately..."},
-   {"m":"com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)","text":"...and emails the confirmation. Done."}]},
- {"id":"unpaid","title":"Unpaid order is cancelled automatically",
-  "steps":[
-   {"m":"com.acme.shop.order.OrderTimeoutJob#cancelUnpaid()","text":"Every 15 minutes the timeout job wakes up."},
-   {"m":"com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()","text":"It finds orders unpaid for 30+ minutes."},
-   {"m":"com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)","text":"Each is cancelled: stock returned, status saved."},
-   {"m":"com.acme.shop.inventory.InventoryService#release(List)","text":"Reserved items go back to stock."},
-   {"m":"com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)","text":"The customer gets a cancellation email (via Kafka)."}]}
+ {
+  "id": "place-order",
+  "title": "Customer places an order",
+  "summary": "From tapping 'Place order' to the confirmation email.",
+  "steps": [
+   {
+    "m": "com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)",
+    "text": "The app sends the order to POST /api/orders. (AuditAspect logs the API call first.)"
+   },
+   {
+    "m": "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)",
+    "text": "The order service takes over and runs every step inside one database transaction."
+   },
+   {
+    "m": "com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)",
+    "text": "The cart and quantities are checked."
+   },
+   {
+    "m": "com.acme.shop.customer.CustomerService#getCustomer(Long)",
+    "text": "The customer is loaded (needed for payment)."
+   },
+   {
+    "m": "com.acme.shop.inventory.InventoryService#reserve(List)",
+    "text": "Stock is reserved so nobody else can buy the same items."
+   },
+   {
+    "m": "com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)",
+    "text": "The customer is charged and the attempt is recorded (with a fraud check)."
+   },
+   {
+    "m": "com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)",
+    "text": "The actual charge happens at Razorpay over HTTP. If it fails, stock is released and an error is returned."
+   },
+   {
+    "m": "com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)",
+    "text": "After saving, an 'order placed' message goes to the order-events Kafka topic."
+   },
+   {
+    "m": "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)",
+    "text": "Notifications picks up the Kafka message separately..."
+   },
+   {
+    "m": "com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)",
+    "text": "...and emails the confirmation (the @Qualifier picks the email channel)."
+   },
+   {
+    "m": "com.acme.shop.loyalty.LoyaltyService#onOrderPlaced(OrderPlacedEvent)",
+    "text": "At the same time, a Spring event gives the customer loyalty points. Done."
+   }
+  ]
+ },
+ {
+  "id": "unpaid",
+  "title": "Unpaid order is cancelled automatically",
+  "steps": [
+   {
+    "m": "com.acme.shop.order.OrderTimeoutJob#cancelUnpaid()",
+    "text": "Every 15 minutes the timeout job wakes up."
+   },
+   {
+    "m": "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()",
+    "text": "It finds orders unpaid for 30+ minutes."
+   },
+   {
+    "m": "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)",
+    "text": "Each is cancelled: stock returned, status saved."
+   },
+   {
+    "m": "com.acme.shop.inventory.InventoryService#release(List)",
+    "text": "Reserved items go back to stock."
+   },
+   {
+    "m": "com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)",
+    "text": "The customer gets a cancellation email (via Kafka)."
+   }
+  ]
+ }
 ]

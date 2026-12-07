@@ -23,7 +23,7 @@ import re
 import sys
 from datetime import datetime
 
-PARSER_VERSION = 5
+PARSER_VERSION = 6
 OUT_DIR = ".project-map"
 SKIP_DIRS = {".git", "target", "build", "out", "node_modules", ".idea", ".gradle", ".project-map",
              "bin", ".mvn", ".vscode", "generated", "generated-sources", "dist"}
@@ -45,7 +45,7 @@ NAME_SUFFIXES = sorted(["Controller", "RestController", "Resource", "ServiceImpl
 NOTABLE = {"KafkaTemplate": "kafka", "RestTemplate": "http", "WebClient": "http", "RestClient": "http",
            "JdbcTemplate": "sql", "NamedParameterJdbcTemplate": "sql", "JmsTemplate": "jms",
            "RabbitTemplate": "rabbit", "AmqpTemplate": "rabbit", "MongoTemplate": "mongo",
-           "RedisTemplate": "redis", "StringRedisTemplate": "redis", "ApplicationEventPublisher": "event",
+           "RedisTemplate": "redis", "StringRedisTemplate": "redis", "ApplicationEventPublisher": "event", "ApplicationContext": "event",
            "EntityManager": "sql", "StreamBridge": "stream", "JavaMailSender": "mail", "S3Client": "aws",
            "AmazonS3": "aws", "SqsTemplate": "aws", "SnsTemplate": "aws", "ElasticsearchOperations": "search",
            "HttpClient": "http", "OkHttpClient": "http", "CloseableHttpClient": "http"}
@@ -396,8 +396,11 @@ def handle_member(cls, start, end, block, src, kept, blank, docs, line_of, opts)
         f = FIELD_MODS.sub(" ", sig.split("=")[0]).strip()
         m = re.match(r"^(.+?)\s+([A-Za-z_$][\w$]*)$", " ".join(f.split()))
         if m and "," not in m.group(2):
-            cls["fields"].append({"type": " ".join(m.group(1).split()), "name": m.group(2),
-                                  "anns": [a[0] for a in anns]})
+            fname = m.group(2)
+            vm = re.search(r"\b" + re.escape(fname) + r"\s*=\s*\"([^\"]*)\"\s*$", " ".join(hk.split()))
+            cls["fields"].append({"type": " ".join(m.group(1).split()), "name": fname,
+                                  "anns": [a[0] for a in anns], "annArgs": {a[0]: a[1] for a in anns if a[1]},
+                                  "value": vm.group(1) if vm else None, "static": " static " in " " + sig + " "})
         return
     m = METH_RE.match(sig)
     if not m:
@@ -459,9 +462,28 @@ def handle_member(cls, start, end, block, src, kept, blank, docs, line_of, opts)
             lm2 = re.match(r'\s*"([^"]*)"', bk[paren_idx + 1:e])
             return n, (lm2.group(1) if lm2 else None)
 
+        def args_of(paren_idx):
+            """Raw text (comments removed, strings kept) of each top-level argument, max 4."""
+            e = match_close(bb, paren_idx)
+            out, depth, st = [], 0, paren_idx + 1
+            for j in range(paren_idx + 1, e):
+                ch = bb[j]
+                if ch in "([{":
+                    depth += 1
+                elif ch in ")]}":
+                    depth -= 1
+                elif ch == "," and depth == 0:
+                    out.append(" ".join(bk[st:j].split())[:160])
+                    st = j + 1
+            last = " ".join(bk[st:e].split())
+            if last:
+                out.append(last[:160])
+            return out[:4]
+
         for cm in RECV_RE.finditer(bb):
             a, lit = arity_and_lit(cm.end() - 1)
-            calls.append({"r": cm.group(1), "m": cm.group(2), "a": a, "l": line_of(b0 + cm.start()), "s": lit})
+            calls.append({"r": cm.group(1), "m": cm.group(2), "a": a, "l": line_of(b0 + cm.start()), "s": lit,
+                          "args": args_of(cm.end() - 1)})
         for cm in BARE_RE.finditer(bb):
             nm = cm.group(1)
             if nm in CALL_KEYWORDS:
@@ -476,7 +498,128 @@ def handle_member(cls, start, end, block, src, kept, blank, docs, line_of, opts)
             calls.append({"r": cm.group(1), "m": cm.group(2), "a": -1, "l": line_of(b0 + cm.start()), "s": None})
         calls.sort(key=lambda c: c["l"])
         meth["calls"] = calls
+        meth["news"] = list(dict.fromkeys(re.findall(r"\bnew\s+([A-Z][\w$]*(?:\.[A-Z][\w$]*)*)\s*[<(]", bb)))[:20]
     cls["methods"].append(meth)
+
+
+def load_properties(root, groups):
+    """Flatten application*/bootstrap* .properties and .yml files so ${...} placeholders can be resolved."""
+    props, files = {}, []
+    for g in (groups or ["."]):
+        rd = os.path.join(root, g, "src", "main", "resources")
+        if not os.path.isdir(rd):
+            continue
+        names = sorted(os.listdir(rd), key=lambda x: (not re.match(r"application\.(properties|ya?ml)$", x), x))
+        for fn in names:
+            if re.match(r"(application|bootstrap).*\.(properties|ya?ml)$", fn):
+                files.append(os.path.join(rd, fn))
+    for fp in files:
+        try:
+            txt = open(fp, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        if fp.endswith(".properties"):
+            for ln in txt.splitlines():
+                ln = ln.strip()
+                if not ln or ln[0] in "#!":
+                    continue
+                m = re.match(r"([^=:\s]+)\s*[=:]\s*(.*)$", ln)
+                if m:
+                    props.setdefault(m.group(1), m.group(2).strip())
+        else:
+            stack = []
+            for ln in txt.splitlines():
+                st = ln.strip()
+                if not st or st.startswith("#") or st == "---" or st.startswith("-"):
+                    if st == "---":
+                        stack = []
+                    continue
+                ind = len(ln) - len(ln.lstrip())
+                m = re.match(r"\s*([\w.\-\[\]]+)\s*:\s*(.*)$", ln)
+                if not m:
+                    continue
+                while stack and stack[-1][0] >= ind:
+                    stack.pop()
+                key = ".".join([k for _, k in stack] + [m.group(1)])
+                val = m.group(2).strip()
+                if val and not val.startswith(("|", ">")):
+                    val = re.sub(r"\s+#.*$", "", val).strip().strip("'\"")
+                    props.setdefault(key, val)
+                else:
+                    stack.append((ind, m.group(1)))
+    return props
+
+
+def ann_str(args, keys=("value",)):
+    """First string value of an annotation attribute: @X("a"), @X(value = "a"), @X(name = "a")."""
+    if not args:
+        return None
+    for k in keys:
+        v = named_arg(args, k)
+        if v:
+            return v.split(", ")[0]
+    if not re.match(r"\s*\w+\s*=", args):
+        lits = literals(args)
+        return lits[0] if lits else None
+    return None
+
+
+def ann_values(args, keys):
+    """Raw values of an annotation attribute (e.g. topics = {"a", B.C}) as a list of expressions."""
+    if not args:
+        return []
+    val = None
+    for k in keys:
+        m = re.search(r"\b" + k + r"\s*=\s*(\{[^}]*\}|\"[^\"]*\"|[^,)]+)", args)
+        if m:
+            val = m.group(1).strip()
+            break
+    if val is None:
+        if re.match(r"\s*\w+\s*=", args):
+            return []
+        val = args.strip()
+    if val.startswith("{"):
+        return split_top(val[1:-1])
+    return [val]
+
+
+def glob_rx(p):
+    return re.compile("^" + re.escape(p).replace(r"\*", ".*") + "$")
+
+
+def type_rx(p):
+    """AspectJ type pattern -> regex over a fully qualified (or simple) class name."""
+    p = p.strip().rstrip("+")
+    if p in ("*", "..*", "*..*"):
+        return re.compile(r".*")
+    rx = re.escape(p).replace(r"\.\.", "\x00").replace(r"\*", "[^.]*").replace("\x00", r"(?:\.[^.]+)*\.")
+    return re.compile("^" + rx + "$")
+
+
+def split_ops(expr, ops):
+    """Split a pointcut expression on top-level operators (outside parentheses)."""
+    parts, depth, cur, i = [], 0, "", 0
+    while i < len(expr):
+        ch = expr[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        hit = None
+        if depth == 0:
+            for op in ops:
+                if expr.startswith(op, i):
+                    hit = op
+                    break
+        if hit:
+            parts.append(cur)
+            cur = ""
+            i += len(hit)
+            continue
+        cur += ch
+        i += 1
+    parts.append(cur)
+    return [x.strip() for x in parts if x.strip()]
 
 # ----------------------------------------------------------------- project discovery
 
@@ -585,6 +728,8 @@ def classify(c, all_meth_anns):
         return "app"
     if a & {"RestControllerAdvice", "ControllerAdvice"}:
         return "errorhandler"
+    if "Aspect" in a:
+        return "aspect"
     if a & {"RestController", "Controller"}:
         return "controller"
     if "FeignClient" in a or "HttpExchange" in a:
@@ -647,6 +792,7 @@ def main():
     ap.add_argument("--snippet-lines", type=int, default=80)
     ap.add_argument("--no-snippets", action="store_true")
     ap.add_argument("--include-tests", action="store_true")
+    ap.add_argument("--beans", default=None, help="optional JSON from Spring Boot Actuator /actuator/beans, to resolve which implementation is injected where")
     ap.add_argument("--exclude", default="", help="comma-separated path parts to skip, e.g. generated,legacy-batch")
     args = ap.parse_args()
 
@@ -847,6 +993,84 @@ def main():
         if mid not in modules:
             modules[mid] = {"id": mid, "name": title_case(seg), "group": g if multi else None}
 
+    # ---------- Spring configuration values, String constants and bean names (used to resolve wiring)
+    props = load_properties(root, groups)
+    consts, const_by_name = {}, {}
+    for fq, c in classes.items():
+        for f in c["fields"]:
+            if f.get("value") is not None:
+                consts[(fq, f["name"])] = f["value"]
+                const_by_name.setdefault(f["name"], []).append(f["value"])
+
+    def resolve_str(expr, ctx):
+        """The plain string an argument / annotation value stands for, when it can be known statically."""
+        if expr is None:
+            return None
+        e = expr.strip()
+        val = None
+        m0 = re.fullmatch(r'"([^"]*)"', e)
+        if m0:
+            val = m0.group(1)
+        else:
+            m1 = re.fullmatch(r"(?:([A-Z][\w$.]*)\.)?([A-Za-z_$][\w$]*)", e)
+            if not m1:
+                return None
+            cname, n = m1.groups()
+            if cname:
+                cfq = resolve_type(cname, ctx)
+                if cfq:
+                    val = consts.get((cfq, n))
+            else:
+                if ctx and (ctx["fqcn"], n) in consts:
+                    val = consts[(ctx["fqcn"], n)]
+                elif ctx:
+                    for f in ctx["fields"]:
+                        if f["name"] == n and "Value" in (f.get("annArgs") or {}):
+                            val = ann_str(f["annArgs"]["Value"])
+            if val is None and not cname:
+                cands = const_by_name.get(n, [])
+                if len(set(cands)) == 1:
+                    val = cands[0]
+            if val is None:
+                return None
+
+        def ph(mm):
+            key, colon, dflt = mm.group(1).partition(":")
+            v = props.get(key.strip())
+            return str(v) if v is not None else (dflt if colon else mm.group(0))
+        return re.sub(r"\$\{([^}]*)\}", ph, val)
+
+    STEREO = {"Component", "Service", "Repository", "Controller", "RestController", "Named", "Configuration"}
+    decap = lambda n: n if (len(n) > 1 and n[0].isupper() and n[1].isupper()) else n[:1].lower() + n[1:]  # noqa: E731
+    bean_names, primary, bean_deps = {}, set(), {}
+    for fq, c in classes.items():
+        an = ann_names(c)
+        if an & STEREO:
+            nm = None
+            for a in c["anns"]:
+                if a[0] in STEREO and a[1]:
+                    nm = ann_str(a[1], ("value",))
+            bean_names[nm or decap(c["simple"])] = fq
+        if "Primary" in an:
+            primary.add(fq)
+    if args.beans:
+        try:
+            bj = json.load(open(args.beans, encoding="utf-8"))
+            allb = {}
+            for cv in (bj.get("contexts", {}) if isinstance(bj, dict) else {}).values():
+                allb.update(cv.get("beans", {}))
+            clean = lambda t: re.sub(r"\$\$.*$", "", t or "")  # noqa: E731
+            for bn, b in allb.items():
+                if clean(b.get("type")) in classes:
+                    bean_names[bn] = clean(b.get("type"))
+            for bn, b in allb.items():
+                t = clean(b.get("type"))
+                if t in classes:
+                    bean_deps[t] = {clean(allb[d].get("type")) for d in b.get("dependencies", []) if d in allb}
+            print("Read %d beans from %s" % (len(allb), args.beans))
+        except (OSError, ValueError) as e:
+            print("  ! could not read --beans file: %s" % e, file=sys.stderr)
+
     # ---------- resolve calls
     methods = {}
     meth_by_cls = {}
@@ -864,6 +1088,70 @@ def main():
             m["_id"] = mid
             lst.append(m)
         meth_by_cls[fq] = lst
+
+    created_by = {}
+    PROXY_ANNS = {"Transactional", "Async", "Cacheable", "CachePut", "CacheEvict", "Retryable", "PreAuthorize",
+                  "Secured", "RolesAllowed", "Timed", "CircuitBreaker", "RateLimiter", "Bulkhead"}
+    method_anns = {}
+    for fq, c in classes.items():
+        cls_proxy = ann_names(c) & PROXY_ANNS
+        for m in meth_by_cls[fq]:
+            an = {a[0] for a in m["anns"]}
+            if "private" not in m["mods"] and not m["ctor"]:
+                an |= cls_proxy
+            method_anns[m["_id"]] = an
+            if "Bean" in an:
+                produced = None
+                for nw in m.get("news", []):
+                    produced = resolve_type(nw, c)
+                    if produced:
+                        break
+                produced = produced or resolve_type(m["ret"], c)
+                if produced:
+                    bargs = dict((a[0], a[1]) for a in m["anns"]).get("Bean", "")
+                    bean_names[ann_str(bargs, ("name", "value")) or m["name"]] = produced
+                    if "Primary" in an:
+                        primary.add(produced)
+                    created_by.setdefault(produced, []).append(m["_id"])
+
+    for fq in created_by:  # classes Spring creates through @Bean methods are Spring components too
+        if classes[fq]["layer"] in ("other", "util", "model"):
+            classes[fq]["layer"] = "component"
+
+    def field_meta(fq, name, depth=0):
+        c = classes.get(fq)
+        if not c or depth > 5:
+            return None
+        for f in c["fields"]:
+            if f["name"] == name:
+                return f
+        return field_meta(c["_super"], name, depth + 1) if c["_super"] else None
+
+    def pick_impls(iface, caller, recv):
+        """Which implementation(s) of an interface a call reaches: @Qualifier, bean name = field name,
+        actuator beans, @Primary - otherwise all of them (marked as 'maybe')."""
+        imps = impls_of.get(iface, [])
+        if len(imps) <= 1:
+            return imps, False
+        f = field_meta(caller, recv) if recv else None
+        if f:
+            aa = f.get("annArgs") or {}
+            q = aa.get("Qualifier") or aa.get("Resource") or aa.get("Named")
+            qn = None
+            if q:
+                qn = ann_str(q, ("value", "name"))
+            for nm in (qn, f["name"]):
+                if nm and bean_names.get(nm) in imps:
+                    return [bean_names[nm]], False
+        deps = bean_deps.get(caller)
+        if deps:
+            hit = [i for i in imps if i in deps]
+            if len(hit) == 1:
+                return hit, False
+        pr = [i for i in imps if i in primary]
+        if len(pr) == 1:
+            return pr, False
+        return imps[:6], True
 
     def fields_of(fq, seen=None):
         seen = seen or set()
@@ -942,17 +1230,55 @@ def main():
                         if tid not in synthetic:
                             synthetic[tid] = {"cls": tfq, "name": name, "builtin": True}
                     if tid:
-                        tid = to_impl(tfq, name, ar, tid)
-                        if tid != m["_id"] or r is None:
-                            key = tid
-                            if key not in seen:
-                                seen.add(key)
-                                out_calls.append({"to": tid, "line": call["l"]})
+                        targets = [(tid, {})]
+                        tc = classes.get(tfq)
+                        if tc and tc["kind"] == "interface" and impls_of.get(tfq):
+                            imps, maybe = pick_impls(tfq, fq, r if r not in (None, "this", "super") else None)
+                            t2 = []
+                            for imp in imps:
+                                rr = find_method(imp, name, ar)
+                                if rr:
+                                    t2.append((rr, {"maybe": True, "of": len(imps)} if maybe else {}))
+                            if t2:
+                                targets = t2
+                        for tid2, flags in targets:
+                            if tid2 == m["_id"] and r is not None:
+                                continue
+                            if tid2 in seen:
+                                continue
+                            seen.add(tid2)
+                            ce = {"to": tid2, "line": call["l"]}
+                            ce.update(flags)
+                            if (r is None or r == "this") and tid2.split("#")[0] == fq:
+                                pa = sorted(method_anns.get(tid2, set()) & PROXY_ANNS)
+                                if pa:
+                                    ce["selfCall"] = pa
+                            out_calls.append(ce)
                     continue
                 st = simple_type(ttype) if ttype else ""
                 if st in NOTABLE and name not in ("toString", "hashCode", "equals"):
-                    ext.append({"kind": NOTABLE[st], "type": st, "call": name, "target": call.get("s"),
-                                "line": call["l"]})
+                    kind = NOTABLE[st]
+                    a0 = call.get("args") or []
+                    target = call.get("s")
+                    if a0 and kind in ("kafka", "jms", "stream", "aws"):
+                        pr_ = re.match(r"new\s+ProducerRecord\s*(?:<[^>]*>)?\s*\(\s*([^,]+)", a0[0])
+                        target = resolve_str(pr_.group(1) if pr_ else a0[0], c) or target
+                    if a0 and kind == "rabbit":
+                        target = resolve_str(a0[1] if len(a0) >= 3 else a0[0], c) or target
+                    e = {"kind": kind, "type": st, "call": name, "target": target, "line": call["l"]}
+                    if kind == "event":
+                        if name != "publishEvent":
+                            continue
+                        et = None
+                        if a0:
+                            mm = re.match(r"new\s+([A-Z][\w$.]*)", a0[0])
+                            if mm:
+                                et = mm.group(1)
+                            elif re.fullmatch(r"[a-z_$][\w$]*", a0[0]):
+                                et = m["locals"].get(a0[0]) or ctx.get(a0[0]) or flds.get(a0[0])
+                        e["eventType"] = resolve_type(et, c) if et else None
+                        e["target"] = simple_type(et) if et else target
+                    ext.append(e)
             m["_calls"] = out_calls
             m["_ext"] = ext
 
@@ -987,9 +1313,17 @@ def main():
                         return {"kind": "scheduled", "detail": "%s = %s" % (k, v)}
                 return {"kind": "scheduled", "detail": a[1]}
             if a[0] in TRIGGERS and TRIGGERS[a[0]]:
-                v = named_arg(a[1], "topics") or named_arg(a[1], "queues") or named_arg(a[1], "destination") \
-                    or named_arg(a[1], "value") or a[1]
-                return {"kind": TRIGGERS[a[0]], "detail": v or ""}
+                if a[0] in ("EventListener", "TransactionalEventListener"):
+                    types = [x[:-6].split(".")[-1] for x in ann_values(a[1], ("classes", "value")) if x.endswith(".class")]
+                    if not types and m["params"]:
+                        types = [simple_type(m["params"][0]["type"])]
+                    return {"kind": "event", "detail": ", ".join(types)}
+                raw = ann_values(a[1], ("topics", "queues", "destination", "value"))
+                shown = []
+                for x in raw:
+                    rv = resolve_str(x, c)
+                    shown.append(rv if rv and rv == x.strip('"') else ("%s (%s)" % (rv, x.strip('"')) if rv else x.strip('"')))
+                return {"kind": TRIGGERS[a[0]], "detail": ", ".join(shown) or (a[1] or "")}
         return None
 
     out_classes, out_methods = {}, {}
@@ -1006,7 +1340,8 @@ def main():
                            "implements": c["_ifaces"] or c["implements"], "implementedBy": impls_of.get(fq, []),
                            "fields": [{"name": f["name"], "type": f["type"], "ref": resolve_type(f["type"], c)}
                                       for f in c["fields"]],
-                           "methods": [m["_id"] for m in meth_by_cls[fq]], "hash": c["hash"], "feign": feign}
+                           "methods": [m["_id"] for m in meth_by_cls[fq]], "hash": c["hash"], "feign": feign,
+                           "createdBy": created_by.get(fq, []), "primary": fq in primary}
         for m in meth_by_cls[fq]:
             om = {"id": m["_id"], "cls": fq, "name": m["name"], "ctor": m["ctor"], "ret": m["ret"],
                   "params": m["params"], "mods": m["mods"], "anns": [a[0] for a in m["anns"]],
@@ -1046,6 +1381,158 @@ def main():
         if best and best[3] != mid2:
             om["calls"].append({"to": best[3], "line": om["line"], "remote": True})
             linked += 1
+
+    # ---------- link message senders / event publishers to their listeners
+    listen = {}
+    LKIND = {"KafkaListener": "kafka", "JmsListener": "jms", "RabbitListener": "rabbit", "SqsListener": "aws"}
+    for fq, c in classes.items():
+        for m in meth_by_cls[fq]:
+            for a in m["anns"]:
+                if a[0] in LKIND:
+                    for v in ann_values(a[1], ("topics", "destination", "queues", "value")):
+                        rv = resolve_str(v, c)
+                        for t in (re.split(r"\s*,\s*", rv) if rv else []):
+                            listen.setdefault((LKIND[a[0]], t), []).append(m["_id"])
+                if a[0] in ("EventListener", "TransactionalEventListener"):
+                    types = [x[:-6] for x in ann_values(a[1], ("classes", "value")) if x.endswith(".class")]
+                    if not types and m["params"]:
+                        types = [m["params"][0]["type"]]
+                    for t in types:
+                        r2 = resolve_type(t, c)
+                        if r2:
+                            listen.setdefault(("event", r2), []).append(m["_id"])
+            if m["name"] == "onApplicationEvent" and m["params"]:
+                r2 = resolve_type(m["params"][0]["type"], c)
+                if r2:
+                    listen.setdefault(("event", r2), []).append(m["_id"])
+    msg_links = 0
+    for mid2, om in out_methods.items():
+        for e in om.get("ext", []):
+            keys = []
+            if e["kind"] in ("kafka", "jms", "rabbit", "aws", "stream") and e.get("target") and \
+                    re.match(r"(send|convertAndSend|publish)", e["call"]):
+                keys = [(e["kind"], e["target"])]
+            elif e["kind"] == "event" and e.get("eventType"):
+                t, chain = e["eventType"], []
+                while t and t in classes and t not in chain:
+                    chain.append(t)
+                    t = classes[t]["_super"]
+                keys = [("event", t) for t in chain]
+            for k in keys:
+                for lid in listen.get(k, []):
+                    if lid != mid2 and not any(c2["to"] == lid for c2 in om["calls"]):
+                        om["calls"].append({"to": lid, "line": e["line"], "via": e["kind"], "topic": e.get("target")})
+                        e["linked"] = True
+                        msg_links += 1
+
+    # ---------- aspects (AOP): which functions each @Around/@Before/... advice wraps
+    BEAN_LAYERS = {"controller", "service", "repository", "component", "client", "listener", "scheduler",
+                   "security", "errorhandler", "mapper"}
+    cand = []
+    for fq, c in classes.items():
+        if c["layer"] in BEAN_LAYERS or fq in created_by:
+            sups, t = [fq], fq
+            while t in classes and classes[t]["_super"] and classes[t]["_super"] not in sups:
+                t = classes[t]["_super"]
+                sups.append(t)
+            sups += [i for x in sups if x in classes for i in classes[x]["_ifaces"]]
+            bn = [k for k, v in bean_names.items() if v == fq]
+            for m in meth_by_cls[fq]:
+                if m["ctor"] or "private" in m["mods"] or "static" in m["mods"]:
+                    continue
+                cand.append((m["_id"], fq, sups, m["name"], method_anns.get(m["_id"], set()), ann_names(c), bn, m["mods"]))
+    pointcuts = {}
+    aspect_advice = []
+    for fq, c in classes.items():
+        if "Aspect" not in ann_names(c):
+            continue
+        for m in meth_by_cls[fq]:
+            for a in m["anns"]:
+                one = ann_str(a[1], ("value", "pointcut"))
+                lits = [one] if one else []
+                if a[0] == "Pointcut" and lits:
+                    pointcuts[m["name"]] = (lits[0], fq)
+                    pointcuts[c["simple"] + "." + m["name"]] = (lits[0], fq)
+                    pointcuts[fq + "." + m["name"]] = (lits[0], fq)
+                if a[0] in ("Around", "Before", "After", "AfterReturning", "AfterThrowing") and lits:
+                    aspect_advice.append((m["_id"], a[0], lits[0], fq, {p["name"]: p["type"] for p in m["params"]}))
+
+    def eval_pc(expr, afq, params, depth=0):
+        """Set of candidate method ids matched, or None when the expression can't restrict anything statically."""
+        expr = expr.strip()
+        if depth > 8 or not expr:
+            return None
+        while expr.startswith("(") and match_close(expr, 0) == len(expr) - 1:
+            expr = expr[1:-1].strip()
+        ors = split_ops(expr, ("||", " or "))
+        if len(ors) > 1:
+            rs = [eval_pc(x, afq, params, depth + 1) for x in ors]
+            return None if any(r_ is None for r_ in rs) else set().union(*rs)
+        ands = split_ops(expr, ("&&", " and "))
+        if len(ands) > 1:
+            rs = [r_ for r_ in (eval_pc(x, afq, params, depth + 1) for x in ands) if r_ is not None]
+            return set.intersection(*rs) if rs else None
+        if expr.startswith("!"):
+            return None
+        m = re.match(r"(execution|within|@annotation|@within|@target|bean|args|this|target|@args)\s*\((.*)\)$", expr, re.S)
+        if not m:
+            ref = re.match(r"([\w.$]+)\s*\(.*\)$", expr, re.S)
+            if ref:
+                k = ref.group(1)
+                pc = pointcuts.get(afq + "." + k) or pointcuts.get(k) or pointcuts.get(k.split(".")[-1])
+                if pc:
+                    return eval_pc(pc[0], pc[1], params, depth + 1)
+            return None
+        kind, inner = m.group(1), m.group(2).strip()
+        if kind in ("args", "this", "target", "@args"):
+            return None
+        if kind in ("@annotation", "@within", "@target"):
+            an = inner
+            if re.fullmatch(r"[a-z_$][\w$]*", an) and an in params:
+                an = params[an]
+            an = simple_type(an)
+            if kind == "@annotation":
+                return {x[0] for x in cand if an in x[4]}
+            return {x[0] for x in cand if an in x[5]}
+        if kind == "bean":
+            rx = glob_rx(inner)
+            return {x[0] for x in cand if any(rx.match(b) for b in x[6])}
+        if kind == "within":
+            rx = type_rx(inner)
+            return {x[0] for x in cand if rx.match(x[1]) or rx.match(x[1].split(".")[-1])}
+        em = re.match(r"(.*?)([\w.*$+]+)\s*\((.*)\)\s*(?:throws.*)?$", inner, re.S)
+        if not em:
+            return None
+        head, dm = em.group(1).split(), em.group(2)
+        tpat, mpat = (dm.rsplit(".", 1) if "." in dm.replace("..", "\x00") else ("*", dm))
+        if "\x00" in tpat:
+            tpat = tpat.replace("\x00", "..")
+        trx, mrx = type_rx(tpat), glob_rx(mpat)
+        need_public = "public" in head
+        return {x[0] for x in cand if mrx.match(x[3]) and (not need_public or "public" in x[7] or "default" in x[7])
+                and any(trx.match(t) or trx.match(t.split(".")[-1]) for t in x[2])}
+
+    advised = {}
+    aop_links = 0
+    for aid, akind, expr, afq, params in aspect_advice:
+        hit = eval_pc(expr, afq, params)
+        if not hit:
+            continue
+        hit.discard(aid)
+        out_methods[aid]["advises"] = len(hit)
+        out_methods[aid]["advisesSample"] = sorted(hit)[:200]
+        out_methods[aid]["adviceKind"] = akind
+        for h in hit:
+            advised.setdefault(h, []).append(aid)
+            aop_links += 1
+    for mid2, aids in advised.items():
+        if mid2 in out_methods:
+            out_methods[mid2]["advisedBy"] = aids
+    # same-class calls skip the aspect too
+    for mid2, om in out_methods.items():
+        for ce in om["calls"]:
+            if ce["to"] in advised and ce["to"].split("#")[0] == om["cls"] and not ce.get("via") and not ce.get("remote"):
+                ce["selfCall"] = sorted(set(ce.get("selfCall", [])) | {"aspect"})
 
     for tid, s in synthetic.items():
         out_methods[tid] = {"id": tid, "cls": s["cls"], "name": s["name"], "ctor": False, "ret": "", "params": [],
@@ -1098,7 +1585,9 @@ def main():
             "java": ver["java"], "buildTool": ver["buildTool"],
             "namespace": "jakarta" if jak > jav else ("javax" if jav else None), "counts": counts,
             "methods": sum(1 for m in out_methods.values() if not m.get("builtin")),
-            "endpoints": sum(1 for m in out_methods.values() if m.get("endpoint"))}
+            "endpoints": sum(1 for m in out_methods.values() if m.get("endpoint")),
+            "links": {"feign": linked, "messaging": msg_links, "aspects": aop_links},
+            "properties": len(props)}
     data = {"meta": meta, "modules": sorted(modules.values(), key=lambda m: (m["group"] or "", m["name"])),
             "classes": out_classes, "methods": out_methods, "changes": changes}
     json.dump(data, open(data_p, "w", encoding="utf-8"), separators=(",", ":"))
@@ -1121,6 +1610,10 @@ def main():
     print("Spring Boot %s, Java %s, %s imports." % (ver["springBoot"] or "?", ver["java"] or "?", meta["namespace"] or "?"))
     if linked:
         print("Linked %d Feign client calls to the API they call in another service." % linked)
+    if msg_links:
+        print("Linked %d message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events)." % msg_links)
+    if aspect_advice:
+        print("Found %d aspect advice(s) wrapping %d functions." % (len(aspect_advice), len(advised)))
     if prev:
         print("Changes since last scan: %d new classes, %d removed classes, %d new / %d changed / %d removed functions."
               % (len(changes["addedClasses"]), len(changes["removedClasses"]), len(changes["added"]),

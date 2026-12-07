@@ -4,7 +4,7 @@ import com.acme.shop.order.OrderEvent;
 @RequiredArgsConstructor
 public class OrderEventListener {
     private final NotificationService notificationService;
-    @KafkaListener(topics = "order-events", groupId = "notifications")
+    @KafkaListener(topics = "${app.kafka.order-topic}", groupId = "notifications")
     public void onOrderEvent(OrderEvent event) {
         switch (event.type()) {
             case "PLACED": notificationService.sendOrderConfirmation(event.customerId(), event.orderId()); break;

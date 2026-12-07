@@ -22,7 +22,7 @@ import re
 import sys
 
 OUT_DIR = ".project-map"
-CORE_LAYERS = {"controller", "service", "listener", "scheduler", "client", "security", "errorhandler", "component"}
+CORE_LAYERS = {"controller", "service", "listener", "scheduler", "client", "security", "errorhandler", "component", "aspect"}
 NO_METHOD_LAYERS = {"entity", "model", "exception"}
 
 
@@ -40,6 +40,20 @@ def load(root):
 def short(mid):
     cls, rest = mid.split("#", 1)
     return cls.split(".")[-1] + "." + rest.split("(")[0]
+
+
+def note(c):
+    """Short text for how a call is made, when it isn't a plain method call."""
+    bits = []
+    if c.get("via"):
+        bits.append("via %s %s" % (c["via"], c.get("topic") or ""))
+    if c.get("remote"):
+        bits.append("over HTTP to another service")
+    if c.get("maybe"):
+        bits.append("one of %s implementations" % c.get("of"))
+    if c.get("selfCall"):
+        bits.append("same-class call: %s NOT applied" % ", ".join(c["selfCall"]))
+    return (" [" + "; ".join(b.strip() for b in bits) + "]") if bits else ""
 
 
 def is_trivial(m, data):
@@ -82,7 +96,7 @@ def targets(data, scope):
             continue
         cls_items.append((cid, "class", c["hash"], c["layer"]))
     layer_rank = {l: i for i, l in enumerate(["controller", "listener", "scheduler", "service", "client",
-                                              "component", "security", "errorhandler", "repository", "mapper",
+                                              "component", "aspect", "security", "errorhandler", "repository", "mapper",
                                               "config", "util", "other"])}
     for mid, m in data["methods"].items():
         if is_trivial(m, data):
@@ -132,7 +146,9 @@ def item_payload(data, desc, i, k):
                 "signature": "%s %s(%s)" % (m["ret"], m["name"], ", ".join("%s %s" % (p["type"], p["name"]) for p in m["params"])),
                 "annotations": m.get("annArgs") or m["anns"], "endpoint": m.get("endpoint"),
                 "trigger": m.get("trigger"), "javadoc": m.get("doc") or None,
-                "calls": [short(c["to"]) for c in m["calls"]],
+                "calls": [short(c["to"]) + note(c) for c in m["calls"]],
+                "wrappedByAspects": [short(x) for x in m.get("advisedBy", [])] or None,
+                "aspectWraps": ("%d functions, e.g. %s" % (m["advises"], ", ".join(short(x) for x in m.get("advisesSample", [])[:8]))) if m.get("advises") else None,
                 "outside": ["%s.%s %s" % (e["type"], e["call"], e.get("target") or "") for e in m.get("ext", [])],
                 "code": m.get("snippet", "")[:4000]}
     if k == "module":
@@ -230,7 +246,7 @@ def cmd_trace(a):
         hits = exact
     root_id = hits[0] if a.text not in data["methods"] else a.text
 
-    def walk(mid, depth, path):
+    def walk(mid, depth, path, how=""):
         m = data["methods"].get(mid)
         if not m:
             return
@@ -240,7 +256,9 @@ def cmd_trace(a):
             tag = " [%s %s]" % (m["endpoint"]["verb"], m["endpoint"]["path"])
         if m.get("trigger"):
             tag = " [%s: %s]" % (m["trigger"]["kind"], m["trigger"]["detail"])
-        print("  " * depth + "- " + mid + tag + (("  -- " + d[:120]) if d else ""))
+        print("  " * depth + "- " + mid + tag + how + (("  -- " + d[:120]) if d else ""))
+        for adv in m.get("advisedBy", []):
+            print("  " * (depth + 1) + "~ wrapped by aspect " + short(adv))
         for e in m.get("ext", []):
             print("  " * (depth + 1) + "=> outside: %s.%s %s" % (e["type"], e["call"], e.get("target") or ""))
         if depth >= a.depth:
@@ -252,9 +270,9 @@ def cmd_trace(a):
             if t and data["classes"][t["cls"]]["layer"] in ("model", "entity") and re.match(r"^(get|set|is|has)[A-Z]|^(builder|build|of|valueOf|values|toString|equals|hashCode)$", t["name"]):
                 continue
             if c["to"] in path:
-                print("  " * (depth + 1) + "- " + c["to"] + "  (recursive, see above)")
+                print("  " * (depth + 1) + "- " + c["to"] + note(c) + "  (recursive, see above)")
                 continue
-            walk(c["to"], depth + 1, path | {c["to"]})
+            walk(c["to"], depth + 1, path | {c["to"]}, note(c))
 
     walk(root_id, 0, {root_id})
 

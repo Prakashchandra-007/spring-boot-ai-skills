@@ -1,7 +1,27 @@
 {
 "app": {
-"hash": "d0cafc30542d4d1b",
-"text": "An online shop backend. Customers sign up and place orders; the system reserves stock, takes payment through Razorpay, emails confirmations via Kafka events, and runs background jobs for unpaid orders, warehouse sync and nightly payment checks."
+"hash": "757b19e739172ebf",
+"text": "An online shop backend. Customers sign up and place orders; the system reserves stock, takes payment through Razorpay, sends confirmations by email/SMS via Kafka, awards loyalty points, audits sensitive actions, and runs background jobs for unpaid orders, warehouse sync and nightly payment checks."
+},
+"com.acme.shop.common.AuditAspect": {
+"hash": "906c689a8c9de483",
+"text": "Runs automatically around other functions: writes an audit line (action, user, duration) for anything marked @Audited, and logs every API call."
+},
+"com.acme.shop.common.AuditAspect#apiCalls()": {
+"hash": "e850f2c92cdf1f46",
+"text": "Named rule (pointcut) that matches every public function in any *Controller class; used by logRequest."
+},
+"com.acme.shop.common.AuditAspect#audit(ProceedingJoinPoint,Audited)": {
+"hash": "805357a16d8e38dc",
+"text": "Wraps every @Audited function: runs it, then writes an audit line with the action name, the logged-in user and how long it took (even if it failed)."
+},
+"com.acme.shop.common.AuditAspect#logRequest(JoinPoint)": {
+"hash": "96443c2932f2a632",
+"text": "Runs before every API controller function and logs which API was called (debug level)."
+},
+"com.acme.shop.common.Audited": {
+"hash": "5b0048a328ba0bbb",
+"text": "A marker you put on a function to have it written to the audit log (see AuditAspect)."
 },
 "com.acme.shop.common.GlobalExceptionHandler": {
 "hash": "50d3258483400489",
@@ -10,6 +30,14 @@
 "com.acme.shop.common.GlobalExceptionHandler#badRequest(IllegalArgumentException)": {
 "hash": "f9d1b52697255ad6",
 "text": "Turns an 'invalid input' error into a 400 Bad Request response with the message."
+},
+"com.acme.shop.common.KafkaTopics": {
+"hash": "10fdde81a3f55bdf",
+"text": "Names of the Kafka topics used in the app, kept in one place."
+},
+"com.acme.shop.config.AppConfig": {
+"hash": "95097af8d9a7bbd0",
+"text": "Creates shared objects for the app: the HTTP client (RestTemplate) and the price calculator with an 18% tax rate."
 },
 "com.acme.shop.config.SecurityConfig": {
 "hash": "89553b13d4b54718",
@@ -103,25 +131,73 @@
 "hash": "61c6b74ab982ae1d",
 "text": "Every hour: fetches all stock counts from the warehouse and overwrites our numbers with them."
 },
+"com.acme.shop.loyalty.LoyaltyAccount": {
+"hash": "ec69b85d2d377dd9",
+"text": "Database table for a customer's loyalty points."
+},
+"com.acme.shop.loyalty.LoyaltyAccountRepository": {
+"hash": "c2cdb707f58f887b",
+"text": "Database access for loyalty accounts, looked up by customer."
+},
+"com.acme.shop.loyalty.LoyaltyService": {
+"hash": "e9f0ad83fc0b4a5d",
+"text": "Loyalty points: gives customers points after each order, reacting to the order-placed event."
+},
+"com.acme.shop.loyalty.LoyaltyService#addPoints(Long,int)": {
+"hash": "612d5ee4513ee47b",
+"text": "Adds points to a customer's loyalty account, creating the account if needed. Note: called from onOrderPlaced in the same class, so its @Transactional does not apply there."
+},
+"com.acme.shop.loyalty.LoyaltyService#onOrderPlaced(OrderPlacedEvent)": {
+"hash": "36efed0120402c19",
+"text": "When an order is placed, gives the customer 1 loyalty point per 100 spent."
+},
+"com.acme.shop.notification.EmailSender": {
+"hash": "8ac281d3536dcb4d",
+"text": "Sends notifications by email (the 'emailSender' channel)."
+},
+"com.acme.shop.notification.EmailSender#send(String,String)": {
+"hash": "4ee34b0db82323a6",
+"text": "Sends an email with the given message as the subject."
+},
+"com.acme.shop.notification.NotificationSender": {
+"hash": "75d9cb42e14cfda6",
+"text": "Common contract for ways of messaging a customer (email, SMS). Spring picks which one to use."
+},
 "com.acme.shop.notification.NotificationService": {
-"hash": "e676b4e9fb883d95",
-"text": "Writes and sends emails to customers about their orders (confirmation and cancellation)."
+"hash": "9d45c80cc18b2bb7",
+"text": "Sends customer messages about orders: confirmations by email and cancellations by SMS, looking up the customer's contact details first."
 },
 "com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)": {
-"hash": "e52444d5296cd881",
-"text": "Looks up the customer's email and sends an 'order cancelled' email."
+"hash": "2580c63a8aaf8c45",
+"text": "Looks up the customer and sends an 'order cancelled' text message through the default (SMS) channel."
 },
 "com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)": {
-"hash": "799f0adf62a28503",
-"text": "Looks up the customer's email and sends an 'order confirmed' email."
+"hash": "09dc4b8c4ba7c411",
+"text": "Looks up the customer and sends an 'order confirmed' email through the email channel."
 },
 "com.acme.shop.notification.OrderEventListener": {
-"hash": "120ab637fe3f2714",
-"text": "Listens to the 'order-events' Kafka channel and triggers the right customer email when an order is placed or cancelled."
+"hash": "004c9b867c599cb4",
+"text": "Listens to the order-events Kafka topic (name set in application.yml) and triggers the right customer message when an order is placed or cancelled."
 },
 "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)": {
-"hash": "6269900b15b1014b",
-"text": "Receives each order message from Kafka and sends a confirmation email for PLACED or a cancellation email for CANCELLED."
+"hash": "45e5263bd8f9b870",
+"text": "Receives each order message from the order-events Kafka topic: sends a confirmation for PLACED and a cancellation message for CANCELLED."
+},
+"com.acme.shop.notification.SmsSender": {
+"hash": "2e3d7a232f663ef2",
+"text": "Sends notifications as SMS through Twilio. It is the default (@Primary) channel when no specific one is asked for."
+},
+"com.acme.shop.notification.SmsSender#send(String,String)": {
+"hash": "4c6734b7fa9025c4",
+"text": "Sends an SMS through the Twilio API."
+},
+"com.acme.shop.order.DefaultPriceCalculator": {
+"hash": "25929306836bb3f9",
+"text": "Calculates an order total: price x quantity for every item, plus tax."
+},
+"com.acme.shop.order.DefaultPriceCalculator#total(List)": {
+"hash": "9d919d8a8c2db230",
+"text": "Adds up price x quantity for every item and adds tax (18%, set in AppConfig) to get the order total."
 },
 "com.acme.shop.order.Order": {
 "hash": "dd26164dc36fcf9b",
@@ -148,16 +224,20 @@
 "text": "The message posted to Kafka about an order: event type (PLACED/CANCELLED), order id and customer id."
 },
 "com.acme.shop.order.OrderEventPublisher": {
-"hash": "7f7d6826e790583c",
-"text": "Posts 'order placed' and 'order cancelled' messages to the 'order-events' Kafka channel so other modules can react."
+"hash": "15ec7c64a6a1a542",
+"text": "Posts 'order placed' and 'order cancelled' messages to the order-events Kafka topic so other modules can react."
 },
 "com.acme.shop.order.OrderEventPublisher#orderCancelled(Order,String)": {
-"hash": "6f4fd90ad27c3adb",
-"text": "Posts an 'order cancelled' message to the 'order-events' Kafka channel."
+"hash": "2122b3cd2f68f467",
+"text": "Posts an 'order cancelled' message to the order-events Kafka topic."
 },
 "com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)": {
-"hash": "5262856f56e0b658",
-"text": "Posts an 'order placed' message to the 'order-events' Kafka channel."
+"hash": "ab13cf53e3d3c815",
+"text": "Posts an 'order placed' message to the order-events Kafka topic."
+},
+"com.acme.shop.order.OrderPlacedEvent": {
+"hash": "2cc5f2baef310187",
+"text": "In-app announcement that an order was placed, with order id, customer id and total."
 },
 "com.acme.shop.order.OrderRepository": {
 "hash": "1a79e2bf56ec046e",
@@ -172,16 +252,16 @@
 "text": "The contract (interface) for order operations. The real work is done in OrderServiceImpl."
 },
 "com.acme.shop.order.OrderServiceImpl": {
-"hash": "5ed1c6f511ae57af",
-"text": "The heart of ordering: validates the order, reserves stock, takes payment, saves the order and announces it. Also handles cancellations and unpaid-order cleanup."
+"hash": "062a4e087e38902d",
+"text": "The heart of ordering: validates the order, reserves stock, takes payment, saves the order and announces it (Kafka + a Spring event for loyalty points). Also handles cancellations and unpaid-order cleanup."
 },
 "com.acme.shop.order.OrderServiceImpl#calculateTotal(PlaceOrderRequest)": {
-"hash": "85c8c672ecae81e1",
-"text": "Adds up price x quantity for every item to get the order total."
+"hash": "6055b729e7b4ab71",
+"text": "Gets the order total (items plus tax) from the shared price calculator."
 },
 "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)": {
-"hash": "15b97492e768082a",
-"text": "Cancels an order: refunds it if already paid, returns the items to stock, marks it CANCELLED, saves it and announces the cancellation."
+"hash": "2cc35abd228b94f9",
+"text": "Cancels an order: refunds it if already paid, returns the items to stock, marks it CANCELLED and posts an 'order cancelled' Kafka message. Runs in a transaction and is written to the audit log."
 },
 "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()": {
 "hash": "1fbd7f5af5bddd66",
@@ -192,8 +272,8 @@
 "text": "Loads an order by id; fails with 'order not found' if it doesn't exist."
 },
 "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)": {
-"hash": "f1ef11bc28584466",
-"text": "Runs the full ordering process: validate, load customer, reserve stock, charge payment (giving stock back if payment fails), save the order and announce it. All in one transaction."
+"hash": "1d1259d5e45c937f",
+"text": "Runs the full ordering process in one transaction: validate, load customer, reserve stock, charge payment (giving stock back if it fails), save the order, then announce it on Kafka and as a Spring event."
 },
 "com.acme.shop.order.OrderServiceImpl#toEntity(PlaceOrderRequest,Customer)": {
 "hash": "2ce40f9374c157fb",
@@ -226,6 +306,10 @@
 "com.acme.shop.order.PlaceOrderRequest": {
 "hash": "f75eac7558fe5a0e",
 "text": "The data the app sends to place an order: the customer id and the list of items."
+},
+"com.acme.shop.order.PriceCalculator": {
+"hash": "b8c081c31f60f29f",
+"text": "Contract for calculating an order's total price."
 },
 "com.acme.shop.payment.FraudCheckService": {
 "hash": "dfe571b305bc9b89",
@@ -276,8 +360,8 @@
 "text": "The answer from the payment company: success or failure, and the reason if it failed."
 },
 "com.acme.shop.payment.PaymentService": {
-"hash": "e1e0e9f9b436565b",
-"text": "Business logic for money: charges customers (and records each charge for fraud checks), refunds payments, processes payment-company updates and runs the nightly check."
+"hash": "773b3b51274c94c4",
+"text": "Business logic for money: charges customers (with a fraud check), refunds payments (audited), processes payment-company updates and runs the nightly check."
 },
 "com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)": {
 "hash": "904902c6f9c867d8",
@@ -292,8 +376,8 @@
 "text": "Downloads the payment company's report for a day and logs a warning for any payment we have no record of."
 },
 "com.acme.shop.payment.PaymentService#refund(String)": {
-"hash": "23bf829a0be06dd8",
-"text": "Asks the payment company to refund a payment and marks our record as refunded."
+"hash": "ee38adf1bb653ee0",
+"text": "Asks the payment company to refund a payment and marks our record as refunded. Every refund is written to the audit log."
 },
 "com.acme.shop.payment.ReconciliationJob": {
 "hash": "0e619da135855009",
@@ -304,12 +388,12 @@
 "text": "Every night at 2 AM: starts the payment check for the previous day."
 },
 "module:common": {
-"hash": "9ca7dbaffa768b7b",
-"text": "Shared pieces used by every module, mainly turning errors into clean API responses."
+"hash": "636cb1ed8cd41d15",
+"text": "Shared pieces used by every module: error handling, the audit log (AuditAspect + @Audited) and Kafka topic names."
 },
 "module:core": {
-"hash": "044d2491bbb932f0",
-"text": "Application start-up and security setup: decides which APIs need login."
+"hash": "c51a0a2e66879881",
+"text": "Application start-up and setup: security rules for which APIs need login, and shared objects like the HTTP client and price calculator."
 },
 "module:customer": {
 "hash": "c703f73c2ce5ddc6",
@@ -319,13 +403,17 @@
 "hash": "0db505dfb38e71ab",
 "text": "Stock levels: reserves and releases items for orders and keeps in sync with the warehouse every hour."
 },
+"module:loyalty": {
+"hash": "fbecf9720088c7b5",
+"text": "Loyalty points: customers earn points automatically after each order."
+},
 "module:notification": {
-"hash": "a67aa516c1c23b27",
-"text": "Sends emails to customers, reacting to order messages from Kafka."
+"hash": "d192ed1579be8f9e",
+"text": "Sends customer messages by email or SMS, reacting to order messages from Kafka."
 },
 "module:order": {
-"hash": "8b4982581f4ea8c9",
-"text": "The core business: placing, viewing and cancelling orders, coordinating customers, stock, payments and notifications."
+"hash": "b18161c4072aaae0",
+"text": "The core business: placing, viewing and cancelling orders, coordinating customers, stock, payments, notifications (Kafka) and loyalty points (Spring event)."
 },
 "module:payment": {
 "hash": "44709166451837ef",

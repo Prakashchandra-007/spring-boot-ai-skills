@@ -1,5 +1,6 @@
 package com.acme.shop.payment;
 import com.acme.shop.customer.Customer;
+import com.acme.shop.common.Audited;
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
@@ -14,6 +15,7 @@ public class PaymentService {
         return result;
     }
 
+    @Audited(action = "REFUND")
     public void refund(String paymentId) {
         gatewayClient.refund(paymentId);
         paymentRepository.findByGatewayId(paymentId).ifPresent(p -> { p.setRefunded(true); paymentRepository.save(p); });

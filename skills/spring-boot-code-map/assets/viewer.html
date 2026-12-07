@@ -33,6 +33,7 @@ main{flex:1;display:flex;min-height:0}
 svg#edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
 path.e{fill:none;stroke:#94a3b8;stroke-width:1.5;opacity:.75}
 path.e.faint{opacity:.22}
+path.e.listen{stroke-dasharray:6 4}
 path.e.hot{stroke:#0f172a;stroke-width:2.3;opacity:1}
 path.e.cold{opacity:.06}
 .col{display:flex;flex-direction:column;gap:12px;width:250px;position:relative;z-index:1}
@@ -154,6 +155,7 @@ const LAYERS = {
   listener:{label:"Message listener",short:"Listener",color:"#7c3aed",col:"entry",explain:"Waits for messages (Kafka, JMS, RabbitMQ, events) and reacts to them. Work arrives here without anyone calling an API."},
   scheduler:{label:"Scheduled job",short:"Timer job",color:"#0d9488",col:"entry",explain:"Runs automatically at set times (cron / fixed rate). Nobody clicks anything; the clock starts it."},
   security:{label:"Security / filter",short:"Filter",color:"#dc2626",col:"entry",explain:"Runs before requests reach the API entry points: checks login, tokens, permissions, logging."},
+  aspect:{label:"Aspect (AOP)",short:"Aspect",color:"#c026d3",col:"logic",explain:"Code Spring runs automatically around other functions (before, after or around them) - for logging, auditing, security, caching. The functions it wraps don't call it themselves."},
   errorhandler:{label:"Error handler",short:"Errors",color:"#be123c",col:"entry",explain:"Turns errors thrown anywhere into clean HTTP responses (status code + message)."},
   service:{label:"Business logic (Service)",short:"Service",color:"#16a34a",col:"logic",explain:"The 'brain': business rules and decisions live here. Services coordinate repositories, clients and other services."},
   component:{label:"Helper component",short:"Component",color:"#65a30d",col:"logic",explain:"A Spring-managed helper with a focused job, e.g. validation or calculations."},
@@ -181,7 +183,9 @@ const ANN = {
   Retryable:"Automatically retried if it fails.",Valid:"Incoming data is validated (required fields, formats) before the code runs.",Validated:"Incoming data is validated before the code runs.",
   Scheduled:"Started automatically by a timer.",KafkaListener:"Started when a Kafka message arrives.",EventListener:"Started when an internal application event is published.",
   Override:"Implements or replaces a function defined in an interface or parent class.",Bean:"Creates an object Spring will manage and inject elsewhere.",
-  ExceptionHandler:"Handles a specific kind of error.",Deprecated:"Marked as old; should not be used in new code.",Query:"Uses a hand-written database query.",Modifying:"The query changes data (update/delete)."
+  ExceptionHandler:"Handles a specific kind of error.",
+  EventListener:"Runs when a Spring application event of its parameter type is published.",TransactionalEventListener:"Runs when the event is published, but only after the publishing transaction commits.",
+  JmsListener:"Started when a JMS message arrives.",RabbitListener:"Started when a RabbitMQ message arrives.",Primary:"Chosen by default when several implementations of the same interface exist.",Deprecated:"Marked as old; should not be used in new code.",Query:"Uses a hand-written database query.",Modifying:"The query changes data (update/delete)."
 };
 
 /* ---------------- helpers ---------------- */
@@ -262,6 +266,25 @@ function trivial(m) {
 const NOISE_RE = /^(get|set|is|has)[A-Z]|^(builder|build|of|valueOf|values|toString|equals|hashCode|name|ordinal)$/;
 function noise(id) { const m = M[id]; if (!m) return true; const l = C[m.cls].layer; return (l === "model" || l === "entity") && NOISE_RE.test(m.name); }
 const realCalls = m => uniq((m.calls || []).map(x => x.to)).filter(x => M[x] && !noise(x));
+const callObj = (m, to) => (m.calls || []).find(x => x.to === to) || {};
+const VIA = {kafka:"Kafka",jms:"JMS",rabbit:"RabbitMQ",event:"Spring event",aws:"AWS queue",stream:"stream"};
+function callTags(ce) {
+  const t = [];
+  if (ce.via) t.push(`<span class="trig" style="background:#ede9fe;color:#5b21b6">via ${esc(VIA[ce.via] || ce.via)}${ce.topic ? ": " + esc(ce.topic) : ""}</span>`);
+  if (ce.remote) t.push('<span class="trig" style="background:#fce7f3;color:#9d174d">over the network</span>');
+  if (ce.maybe) t.push(`<span class="trig" style="background:#fef9c3;color:#854d0e">one of ${ce.of} implementations</span>`);
+  if (ce.selfCall) t.push(`<span class="trig" style="background:#fee2e2;color:#991b1b" title="Called from inside the same class, so Spring's proxy is bypassed">⚠ ${esc(ce.selfCall.map(x => x === "aspect" ? "aspect" : "@" + x).join(", "))} skipped</span>`);
+  return t.join(" ");
+}
+function callText(ce) {
+  const t = [];
+  if (ce.via) t.push("via " + (VIA[ce.via] || ce.via) + (ce.topic ? " '" + ce.topic + "'" : ""));
+  if (ce.remote) t.push("over the network → other service");
+  if (ce.maybe) t.push("one of " + ce.of + " implementations (can't tell which statically)");
+  if (ce.selfCall) t.push("⚠ same-class call: " + ce.selfCall.map(x => x === "aspect" ? "aspect" : "@" + x).join(", ") + " does NOT apply here");
+  return t.join(" · ");
+}
+const ADV = {Around:"runs before and after it (and can change or block the call)",Before:"runs just before it",After:"runs just after it (success or error)",AfterReturning:"runs after it succeeds",AfterThrowing:"runs when it throws an error"};
 const isRemote = (m, to) => (m.calls || []).some(x => x.to === to && x.remote);
 
 /* ---------------- indexes ---------------- */
@@ -269,7 +292,7 @@ const callers = {}, clsUses = {}, clsUsedBy = {}, modUses = {}, modUsedBy = {};
 const add = (o, k, v) => { (o[k] || (o[k] = new Set())).add(v); };
 for (const [id, m] of Object.entries(M)) {
   for (const c of m.calls || []) {
-    (callers[c.to] || (callers[c.to] = [])).push({from: id, line: c.line});
+    (callers[c.to] || (callers[c.to] = [])).push({from: id, line: c.line, ce: c});
     const t = M[c.to]; if (!t) continue;
     if (t.cls !== m.cls) { add(clsUses, m.cls, t.cls); add(clsUsedBy, t.cls, m.cls);
       const a = C[m.cls].module, b = C[t.cls].module; if (a !== b) { add(modUses, a, b); add(modUsedBy, b, a); } }
@@ -292,7 +315,7 @@ function mcard(id, col, o) {
   else if (m.builtin) tag = `<span class="trig">built-in query</span>`;
   const label = o.showCls ? L.short : (m.mods.includes("private") ? "private" : "");
   return `<div class="card ${o.sel ? "sel" : ""} ${chgClass(id)}" style="--c:${L.color}" data-node="${K(id, col)}" data-mid="${esc(id)}">
-    <div class="lbl">${o.remote ? '<span class="trig" style="background:#fce7f3;color:#9d174d">over the network</span>' : ""}${esc(label)}${tag}</div>
+    <div class="lbl">${o.ce ? callTags(o.ce) : ""}${esc(label)}${tag}${m.advisedBy && m.advisedBy.length ? `<span class="trig" style="background:#fae8ff;color:#86198f" title="Wrapped by an aspect">+ aspect</span>` : ""}</div>
     <div class="t">${o.showCls ? `<span class="cn">${esc(c.name)}.</span>` : ""}${esc(mName(id))}</div>
     <div class="d">${esc(trunc(d.t, o.long ? 240 : 130))}</div></div>`;
 }
@@ -351,7 +374,7 @@ function drawEdges() {
     else if (a.l > b.r + 4) { const dx = (a.l - b.r) / 2; d = `M${a.l},${a.cy} C${a.l - dx},${a.cy} ${b.r + dx},${b.cy} ${b.r},${b.cy}`; }
     else { const o = 34; d = `M${a.r},${a.cy} C${a.r + o},${a.cy} ${b.r + o},${b.cy} ${b.r},${b.cy}`; }
     const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", d); p.setAttribute("class", "e" + (e.faint ? " faint" : "")); p.setAttribute("marker-end", "url(#ah)");
+    p.setAttribute("d", d); p.setAttribute("class", "e" + (e.faint ? " faint" : "") + (e.dashed ? " listen" : "")); p.setAttribute("marker-end", "url(#ah)");
     p.dataset.a = e.a; p.dataset.b = e.b; svg.appendChild(p);
   }
   cv.prepend(svg);
@@ -440,6 +463,7 @@ function classPanel(cid) {
     <h2>${esc(c.name)}</h2><div class="tech">${esc(c.id)}</div>
     <h4>What it does</h4>${descHtml(cid)}
     <div class="explain"><b>${esc(L.short)}:</b> ${esc(L.explain)}</div>
+    ${(c.createdBy || []).length ? `<div class="explain">Spring creates this object through ${c.createdBy.map(x => `<a data-href="${esc(mHref(x))}">@Bean ${esc(mName(x, true))}</a>`).join(", ")}.</div>` : ""}
     <div class="btns"><button class="primary" data-href="${esc(clsHref(cid))}">Open class →</button></div>
     <h4>Functions (${ms.length})</h4><ul class="links">${ms.slice(0, 60).map(x => `<li><a data-href="${esc(mHref(x))}">${esc(mName(x))}</a> <small>· ${esc(trunc(desc(x).t, 80))}</small></li>`).join("")}</ul>
     ${deps.length ? `<h4>Things it uses (injected)</h4><ul class="links">${deps.map(f => linkC(f.ref)).join("")}</ul>` : ""}
@@ -483,9 +507,12 @@ function methodPanel(mid) {
     ${impl.length ? `<div class="explain">This is only a declaration (interface). The real code is in ${impl.map(x => `<a data-href="${esc(mHref(x))}">${esc(mName(x, true))}</a>`).join(", ")}.</div>` : ""}
     ${anns.length ? `<h4>Special behaviour</h4><ul class="links">${anns.map(a => `<li><b>@${esc(a)}</b> — ${esc(ANN[a])}${m.annArgs && m.annArgs[a] ? ` <small>(${esc(trunc(m.annArgs[a], 80))})</small>` : ""}</li>`).join("")}</ul>` : ""}
     <div class="btns"><button class="primary" data-href="#/t/${enc(mid)}">▶ Trace the full flow from here</button></div>
-    <h4>Who calls it (${cl.length})</h4>${cl.length ? `<ul class="links">${cl.map(x => linkM(x)).join("")}</ul>` : `<div class="explain">${m.endpoint ? "Called from outside through its API URL." : m.trigger ? "Started automatically (see above)." : "No callers found in the scanned code. It may be called by Spring itself, by reflection, or it may be unused."}</div>`}
+    ${(callers[mid] || []).some(x => x.ce && x.ce.selfCall) ? `<div class="warnbox">⚠ <b>Proxy bypassed:</b> ${(callers[mid] || []).filter(x => x.ce && x.ce.selfCall).map(x => esc(mName(x.from))).join(", ")} calls this from inside the same class, so Spring's ${esc(uniq((callers[mid] || []).flatMap(x => (x.ce && x.ce.selfCall) || [])).map(x => x === "aspect" ? "aspect" : "@" + x).join(", "))} does <b>not</b> apply on that call. Only calls from other classes go through Spring's proxy.</div>` : ""}
+    ${(m.advisedBy || []).length ? `<h4>Wrapped by aspects</h4><ul class="links">${m.advisedBy.map(x => linkM(x, esc(M[x] && M[x].adviceKind ? "@" + M[x].adviceKind + ": " + (ADV[M[x].adviceKind] || "") : ""))).join("")}</ul><div class="explain">Spring runs these automatically when this function is called from another class; you won't see them called in the code.</div>` : ""}
+    ${m.advises ? `<h4>Functions this aspect wraps (${m.advises})</h4><div class="explain">@${esc(m.adviceKind)}: ${esc(ADV[m.adviceKind] || "")} each of these.</div><ul class="links">${(m.advisesSample || []).slice(0, 40).map(x => linkM(x)).join("")}${m.advises > 40 ? `<li><small>+ ${m.advises - 40} more</small></li>` : ""}</ul>` : ""}
+    <h4>Who calls it (${cl.length})</h4>${cl.length ? `<ul class="links">${cl.map(x => linkM(x, esc(callText(((callers[mid] || []).find(y => y.from === x) || {}).ce || {})))).join("")}</ul>` : `<div class="explain">${m.endpoint ? "Called from outside through its API URL." : m.trigger ? "Started automatically (see above)." : "No callers found in the scanned code. It may be called by Spring itself, by reflection, or it may be unused."}</div>`}
     <h4>What it calls, in order (${m.calls.filter(x => !noise(x.to)).length + (m.ext || []).length})</h4>
-    ${m.calls.length || (m.ext || []).length ? `<ul class="links">${m.calls.filter(x => !noise(x.to)).map(x => linkM(x.to, (x.remote ? "over the network → other service · " : "") + "line " + x.line)).join("")}${(m.ext || []).map(e => `<li>⇢ ${esc(extText(e))} <small>· line ${e.line}</small></li>`).join("")}</ul>` : `<div class="explain">Doesn't call other project code.</div>`}
+    ${m.calls.length || (m.ext || []).length ? `<ul class="links">${m.calls.filter(x => !noise(x.to)).map(x => linkM(x.to, esc((callText(x) ? callText(x) + " · " : "") + "line " + x.line))).join("")}${(m.ext || []).map(e => `<li>⇢ ${esc(extText(e))} <small>· line ${e.line}</small></li>`).join("")}</ul>` : `<div class="explain">Doesn't call other project code.</div>`}
     ${code ? `<details><summary>Show the code</summary><pre class="code">${code}</pre></details>` : ""}
     <h4>For developers</h4><div class="tech">${esc(c.file)}:${m.line}</div>
     <div class="btns"><button data-open="vscode://file/${esc(abs)}:${m.line}">Open in VS Code</button><button data-open="idea://open?file=${enc(abs)}&line=${m.line}">Open in IntelliJ</button></div>`;
@@ -501,7 +528,9 @@ function renderClass(cid, mid) {
     <div style="margin-top:4px">${esc(trunc(desc(cid).t, 260))}</div>
     ${c.implementedBy && c.implementedBy.length ? `<div style="margin-top:6px">Implemented by: ${c.implementedBy.map(i => `<a data-href="${esc(clsHref(i))}">${esc(C[i] ? C[i].name : i)}</a>`).join(", ")}</div>` : ""}
     ${c.implements && c.implements.length ? `<div style="margin-top:6px">Implements: ${c.implements.map(i => C[i] ? `<a data-href="${esc(clsHref(i))}">${esc(C[i].name)}</a>` : esc(i)).join(", ")}</div>` : ""}
-    ${deps.length ? `<div style="margin-top:6px;color:var(--muted)">Uses: ${deps.map(f => `<a data-href="${esc(clsHref(f.ref))}">${esc(C[f.ref].name)}</a>`).join(", ")}</div>` : ""}</div>`;
+    ${deps.length ? `<div style="margin-top:6px;color:var(--muted)">Uses: ${deps.map(f => `<a data-href="${esc(clsHref(f.ref))}">${esc(C[f.ref].name)}</a>`).join(", ")}</div>` : ""}
+    ${(c.createdBy || []).length ? `<div style="margin-top:6px">Created by ${c.createdBy.map(x => `<a data-href="${esc(mHref(x))}">@Bean ${esc(mName(x, true))}</a>`).join(", ")} (not by an annotation on the class)</div>` : ""}
+    ${c.primary ? `<div style="margin-top:6px"><span class="trig">@Primary</span> chosen by default when several implementations exist</div>` : ""}</div>`;
   if (!mid) {
     setPage({canvas: col("Class", "", head, "wide") + `<div class="empty">No functions in this class.</div>`, panel: classPanel(cid), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(c.module), href: "#/m/" + enc(c.module)}, {t: c.name}]), nav: "home"});
     return;
@@ -513,16 +542,17 @@ function renderClass(cid, mid) {
   const d2 = [], d2set = new Set(), edges = [];
   calleeIds.forEach(t => (M[t].calls || []).forEach(x => { if (!M[x.to] || noise(x.to)) return; edges.push({a: K(t, "c"), b: K(x.to, "d")}); if (!d2set.has(x.to)) { d2set.add(x.to); d2.push(x.to); } }));
   const selK = K(mid, "b");
-  callerIds.forEach(x => edges.push({a: K(x, "a"), b: selK}));
-  calleeIds.forEach(x => edges.push({a: selK, b: K(x, "c")}));
+  callerIds.forEach(x => { const ce = callObj(M[x], mid); edges.push({a: K(x, "a"), b: selK, dashed: !!(ce.via || ce.maybe)}); });
+  calleeIds.forEach(x => { const ce = callObj(m, x); edges.push({a: selK, b: K(x, "c"), dashed: !!(ce.via || ce.maybe)}); });
+  (m.advisedBy || []).forEach(x => edges.push({a: K(x, "a"), b: selK, dashed: true}));
   (m.ext || []).forEach((e, i) => edges.push({a: selK, b: K(mid + "#x" + i, "c")}));
   const extCards = (m.ext || []).map((e, i) => `<div class="card" style="--c:#db2777" data-node="${K(mid + "#x" + i, "c")}"><div class="lbl">Outside system</div><div class="t">${esc(EXTK[e.kind] || "Outside call")}</div><div class="d">${esc(e.target || "")}</div><div class="meta">${esc(e.type + "." + e.call)} · line ${e.line}</div></div>`).join("");
   const methodsCol = head + main.map(x => mcard(x, "b", {sel: x === mid})).join("") +
     (small.length ? `<details style="font-size:12px"><summary style="font-size:12px;margin:0">+ ${small.length} simple getters/setters/constructors</summary>${small.map(x => mcard(x, "b", {sel: x === mid})).join("")}</details>` : "");
   const canvas =
-    col("Who calls it", callerIds.length ? "" : (m.endpoint ? "Called through its API URL" : m.trigger ? "Started automatically" : "No callers found"), callerIds.map(x => mcard(x, "a", {showCls: true})).join("") || " ") +
+    col("Who calls it", callerIds.length || (m.advisedBy || []).length ? "" : (m.endpoint ? "Called through its API URL" : m.trigger ? "Started automatically" : "No callers found"), callerIds.map(x => mcard(x, "a", {showCls: true, ce: callObj(M[x], mid)})).join("") + (m.advisedBy || []).map(x => mcard(x, "a", {showCls: true, ce: {}})).join("") || " ") +
     col("Functions in this class", "Click one to follow it", methodsCol, "wide") +
-    col("What " + mName(mid) + " calls", "In the order they appear in the code" + (hiddenN ? ` · ${hiddenN} simple getters/setters hidden` : ""), calleeIds.map(x => mcard(x, "c", {showCls: true, remote: isRemote(m, x)})).join("") + extCards) +
+    col("What " + mName(mid) + " calls", "In the order they appear in the code" + (hiddenN ? ` · ${hiddenN} simple getters/setters hidden` : ""), calleeIds.map(x => mcard(x, "c", {showCls: true, ce: callObj(m, x)})).join("") + extCards) +
     col("…which then call", "", d2.slice(0, 40).map(x => mcard(x, "d", {showCls: true})).join("") + (d2.length > 40 ? `<div class="more">+ ${d2.length - 40} more — use “Trace the full flow”</div>` : ""));
   S.selKey = null; S.fixedSel = [selK];
   setPage({canvas, panel: methodPanel(mid), edges, nav: "home",
@@ -544,7 +574,8 @@ function renderTrace(mid) {
     crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(c.module), href: "#/m/" + enc(c.module)}, {t: c.name, href: clsHref(c.id)}, {t: "Flow of " + mName(mid)}]),
     after: () => addNode($("tree"), mid, 0, new Set())});
 }
-function addNode(ul, id, depth, path) {
+function addNode(ul, id, depth, path, o2) {
+  o2 = o2 || {};
   const m = M[id]; if (!m) return;
   if (++traceCount > 4000) return;
   const c = C[m.cls], L = LAY(c.layer);
@@ -554,13 +585,15 @@ function addNode(ul, id, depth, path) {
   const tag = m.endpoint ? `<span class="verb ${m.endpoint.verb}">${m.endpoint.verb}</span>` : m.trigger ? `<span class="trig">${esc(TRIG[m.trigger.kind] || "")}</span>` : "";
   li.innerHTML = `<div class="tn ${rec ? "rec" : ""} ${chgClass(id) ? "" : ""}" style="--c:${L.color}"><button class="tg">${has ? "▸" : "·"}</button>
     <div><span class="nm"><a data-href="${esc(mHref(id))}">${esc(mName(id, true))}</a></span> <small style="color:var(--muted)">${esc(L.short)}</small> ${tag}${chM.has(id) || newM.has(id) ? ' <span class="trig" style="background:#ffedd5;color:#9a3412">changed</span>' : ""}
-    <div class="td">${rec ? "↺ Calls back into a step shown above (recursion)." : esc(desc(id).t)}</div></div></div>`;
+    ${o2.ce ? " " + callTags(o2.ce) : ""}
+    <div class="td">${rec ? "↺ Calls back into a step shown above (recursion)." : esc(desc(id).t)}</div>
+    ${!rec && (m.advisedBy || []).length ? `<div class="td" style="color:#86198f">⤷ wrapped by ${m.advisedBy.map(x => `<a data-href="${esc(mHref(x))}">${esc(mName(x, true))}</a>${M[x] && M[x].adviceKind ? " (@" + esc(M[x].adviceKind) + ")" : ""}`).join(", ")}</div>` : ""}</div></div>`;
   ul.appendChild(li);
   if (!has) return;
   const btn = li.querySelector(".tg"); let sub = null;
   const open = () => {
     if (!sub) { sub = document.createElement("ul"); sub.className = "tree"; const np = new Set(path); np.add(id);
-      kids.forEach(k => addNode(sub, k, depth + 1, np));
+      kids.forEach(k => addNode(sub, k, depth + 1, np, {ce: callObj(m, k)}));
       ext.forEach(e => sub.insertAdjacentHTML("beforeend", `<li><div class="tn ext">⇢ ${esc(extText(e))}</div></li>`));
       li.appendChild(sub); }
     sub.style.display = ""; btn.textContent = "▾";
@@ -584,7 +617,7 @@ function renderEndpoints(filter) {
     <div class="sect">Runs automatically (timers & message listeners)</div>
     ${trg.length ? `<table class="t"><tr><th>When</th><th>What it does</th><th>Code</th><th></th></tr>${trg.map(m => `<tr><td>${esc(TRIG[m.trigger.kind] || m.trigger.kind)}<br><small>${esc(m.trigger.kind === "scheduled" ? cronText(m.trigger) : m.trigger.detail)}</small></td><td>${esc(desc(m.id).t)}</td><td><a data-href="${esc(mHref(m.id))}">${esc(mName(m.id, true))}</a></td><td><a data-href="#/t/${enc(m.id)}">▶ trace</a></td></tr>`).join("")}</table>` : `<div class="empty">None found.</div>`}
     <div class="sect">Talks to outside systems</div>
-    ${outb.length ? `<table class="t"><tr><th>What</th><th>Target</th><th>Code</th></tr>${outb.flatMap(m => (m.ext || []).map(e => `<tr><td>${esc(EXTK[e.kind] || e.kind)}</td><td class="path">${esc(e.target || e.type + "." + e.call)}</td><td><a data-href="${esc(mHref(m.id))}">${esc(mName(m.id, true))}</a></td></tr>`)).join("")}</table>` : `<div class="empty">None found.</div>`}</div>`;
+    ${outb.length ? `<table class="t"><tr><th>What</th><th>Target</th><th>Code</th><th>Received by (in this repo)</th></tr>${outb.flatMap(m => (m.ext || []).map(e => `<tr><td>${esc(EXTK[e.kind] || e.kind)}</td><td class="path">${esc(e.target || e.type + "." + e.call)}</td><td><a data-href="${esc(mHref(m.id))}">${esc(mName(m.id, true))}</a></td><td>${(m.calls || []).filter(c => c.via && c.via === e.kind && (c.topic || "") === (e.target || "")).map(c => `<a data-href="${esc(mHref(c.to))}">${esc(mName(c.to, true))}</a>`).join(", ")}</td></tr>`)).join("")}</table>` : `<div class="empty">None found.</div>`}</div>`;
   setPage({canvas, page: true, panel: homePanel(), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: "APIs & jobs"}]), nav: "endpoints",
     after: () => { const i = $("epf"); if (i) { i.oninput = () => { const v = i.value; renderEndpoints(v); setTimeout(() => { const j = $("epf"); j.focus(); j.setSelectionRange(v.length, v.length); }); }; } }});
 }

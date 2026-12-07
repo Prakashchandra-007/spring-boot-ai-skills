@@ -6,6 +6,7 @@ import com.acme.shop.payment.PaymentResult;
 import com.acme.shop.payment.PaymentService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.acme.shop.common.Audited;
 
 @Service
 @RequiredArgsConstructor
@@ -16,6 +17,8 @@ public class OrderServiceImpl implements OrderService {
     private final CustomerService customerService;
     private final OrderEventPublisher eventPublisher;
     private final OrderValidator validator;
+    private final PriceCalculator priceCalculator;
+    private final ApplicationEventPublisher applicationEvents;
 
     @Override
     @Transactional
@@ -30,6 +33,7 @@ public class OrderServiceImpl implements OrderService {
         }
         Order order = orderRepository.save(toEntity(request, customer));
         eventPublisher.orderPlaced(order);
+        applicationEvents.publishEvent(new OrderPlacedEvent(order.getId(), customer.getId(), calculateTotal(request)));
         return order;
     }
 
@@ -40,6 +44,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
+    @Audited(action = "CANCEL_ORDER")
     public void cancelOrder(Long id, String reason) {
         Order order = getOrder(id);
         if (order.getStatus() == OrderStatus.PAID) {
@@ -59,7 +64,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private BigDecimal calculateTotal(PlaceOrderRequest request) {
-        return request.getItems().stream().map(i -> i.getPrice().multiply(BigDecimal.valueOf(i.getQuantity()))).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return priceCalculator.total(request.getItems());
     }
 
     private Order toEntity(PlaceOrderRequest request, Customer customer) {

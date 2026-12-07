@@ -67,7 +67,19 @@ Run the skill again after pulling new code: new, changed and removed classes and
 |---|---|
 | ![What changed](docs/screenshots/07-what-changed.png) | ![Changed function](docs/screenshots/08-changed-function-with-code.png) |
 
-### 8. Search everything
+### 8. Runtime wiring: Kafka, events, aspects, and the proxy trap
+Static call graphs usually break at runtime wiring, so the map follows the common cases:
+- **Kafka / JMS / RabbitMQ:** a `send` is linked to the listener for that topic, even when the topic name comes from a constant or `${...}` in `application.yml`.
+- **Spring events:** `publishEvent(...)` is linked to the matching `@EventListener`.
+- **Multiple implementations:** `@Qualifier`, `@Primary` and bean names pick the right one, and `@Bean` factory methods are shown as how a class gets created.
+- **Aspects:** `@Around`/`@Before`/... advice is matched to the functions it wraps.
+- **The proxy trap:** a call from inside the same class to a `@Transactional` (or aspect-wrapped) function is flagged, because Spring's proxy is bypassed and the annotation silently does nothing there.
+
+| Aspects + "proxy bypassed" warning | Kafka and Spring event links in a flow |
+|---|---|
+| ![Aspects and proxy warning](docs/screenshots/10-aspects-and-proxy-warning.png) | ![Kafka and event links](docs/screenshots/11-kafka-and-event-links.png) |
+
+### 9. Search everything
 Search class names, function names, API paths and descriptions (press `/`).
 
 ![Search](docs/screenshots/09-search.png)
@@ -167,6 +179,12 @@ python3 $S/build.py /path/to/your-project --title "My App"
 # open /path/to/your-project/.project-map/project-map.html
 ```
 
+Optional: if you can run the app locally with Actuator, export the real bean wiring and pass it in. The map then knows exactly which implementation is injected where (handy with profiles and `@ConditionalOn...`):
+```bash
+curl localhost:8080/actuator/beans > beans.json     # needs management.endpoints.web.exposure.include=beans
+python3 $S/scan.py /path/to/your-project --beans beans.json
+```
+
 Useful helpers:
 ```bash
 python3 $S/describe.py status    <project>            # how many descriptions are missing / out of date
@@ -185,20 +203,25 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 
 **Understands:**
 - Controllers and endpoints (`@GetMapping`, `@RequestMapping(method=…)`, class-level paths)
-- Services, including interface → single implementation (followed automatically)
+- Services and interfaces: a single implementation is followed automatically; with several, `@Qualifier`, `@Resource`/`@Named`, bean name = field name, `@Primary` and (optionally) Actuator `/beans` pick the right one, otherwise all are shown as "one of N implementations"
+- `@Bean` factory methods (shown as how a class is created)
+- Kafka / JMS / RabbitMQ sends linked to their listeners (topic names from literals, constants, `@Value` fields and `${...}` placeholders in `application*.yml/properties`)
+- `publishEvent(...)` linked to `@EventListener` / `@TransactionalEventListener` / `ApplicationListener`
+- `@Aspect` advice matched to the functions it wraps (`execution`, `within`, `@annotation`, `@within`, `bean`, named pointcuts, `&&`/`||`)
+- Same-class calls that bypass Spring's proxy (`@Transactional`, `@Async`, `@Cacheable`, aspects…) flagged as warnings
 - JPA / Mongo / MyBatis repositories, with Spring Data query names explained in plain English
-- `@Scheduled`, `@KafkaListener`, JMS/Rabbit/`@EventListener`
+- `@Scheduled` jobs and message/event listeners
 - Feign clients, linked to the matching API in another service of the same repo
 - `KafkaTemplate`, `RestTemplate`, `WebClient`, `JdbcTemplate`, `JavaMailSender`, Redis, Mongo and AWS SDK calls
 - Entities, DTOs, Lombok classes, filters, `@ControllerAdvice`
 - Multi-module Maven/Gradle builds and several microservices in one repo
 - Apps organised by feature *or* by layer (`controller/`, `service/`…)
 
-**Tested on:** the included demo; [macrozheng/mall](https://github.com/macrozheng/mall) (750 classes, 14k functions, 7 build modules: scan ≈2 s, page opens in <1 s); [sqshq/piggymetrics](https://github.com/sqshq/piggymetrics) (9 microservices, cross-service Feign tracing); [spring-petclinic](https://github.com/spring-projects/spring-petclinic).
+**Tested on:** the included demo (which includes Kafka with `${...}` topics, Spring events, `@Qualifier`/`@Primary`, `@Bean`, an audit aspect and a self-invocation trap); [macrozheng/mall](https://github.com/macrozheng/mall) (750 classes, 14k functions, 7 build modules: scan ≈2 s, page opens in <1 s); [sqshq/piggymetrics](https://github.com/sqshq/piggymetrics) (9 microservices, cross-service Feign tracing); [spring-petclinic](https://github.com/spring-projects/spring-petclinic).
 
 **Limits:**
 - Java only (not Kotlin/Groovy).
-- It's a fast text-based parser, not a compiler. Calls made via reflection, AOP aspects, events matched by type, lambdas stored in variables, or interfaces with several implementations may not be linked.
+- It's a fast text-based parser, not a compiler. Not linked: reflection and `getBean(...)`, strategy maps or factories chosen at runtime, lambdas stored in variables, topic names built at runtime, pointcuts that only use `args`/`this`/`target`, and profile/`@ConditionalOn...` choices (unless you pass Actuator's `--beans`). Where it can't decide between implementations, it shows all of them and says so, instead of guessing silently.
 - The code shown in the page is capped at 80 lines per function (`--snippet-lines` to change, `--no-snippets` to leave code out).
 
 ---
