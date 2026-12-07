@@ -1,0 +1,105 @@
+---
+name: spring-boot-code-map
+description: Build or update a clickable offline HTML map of a Spring Boot / Java codebase - modules, classes, every function, who calls what, APIs, jobs, Kafka, plain-English descriptions. Use to understand code or prepare a user story.
+---
+
+# Spring Boot Code Map
+
+Turns a Spring Boot (Java) codebase into **one offline HTML page** that someone who does not know the code can click through:
+
+**Whole system → module → class → single function → everything it calls (and who calls it) → full flow trace**, with a short plain-English description on every box, plus pages for all APIs/jobs, guided business flows and "what changed since last time".
+
+Running the skill again **updates** the same page: only changed files are re-parsed and only new or changed functions get new descriptions.
+
+## Ground rules
+
+- **Local only.** The three scripts use the Python standard library, make no network calls and write only to `<project>/.project-map/`. The HTML page loads nothing from the internet.
+- **Never modify the project's source code.** Read it, never edit, format or "fix" it.
+- Descriptions are written by you (Claude) from the code. They are stored in `.project-map/descriptions.json` on the user's machine.
+- Scripts live in the `scripts/` folder next to this SKILL.md (call it `$SKILL`). Use `python3` (on Windows: `python` or `py`). Python 3.8+ is enough.
+
+## Files it keeps in `<project>/.project-map/`
+
+| File | What it is |
+|---|---|
+| `data.json` | Scan result: classes, functions, calls, APIs, triggers, changes |
+| `cache.json` | Per-file parse cache (makes re-runs fast) |
+| `descriptions.json` | Plain-English descriptions + the code hash each was written for |
+| `flows.json` | Guided business flows (written by you) |
+| `history.json` | One line per scan that found changes |
+| `project-map.html` | **The page the user opens** |
+
+## Workflow (first run and every update are the same steps)
+
+### 1. Find the project root
+The folder containing the root `pom.xml` / `build.gradle` (or the repo root holding several services). If the user's folder holds several unrelated repos, ask which one. Multi-module builds and several microservices in one repo are handled automatically.
+
+### 2. Scan
+```bash
+python3 $SKILL/scripts/scan.py <root>
+```
+Options: `--exclude generated,legacy-batch` (skip path parts, e.g. generated code), `--group-by package|name` (override how modules are formed), `--base-package com.acme`, `--no-snippets` (don't embed code in the page), `--include-tests`.
+
+Read the printed summary to the user in one or two lines (classes, functions, APIs, modules, Spring Boot/Java version, and on re-runs what changed). If a large share of classes is generated code (MyBatis generator, OpenAPI, protobuf), suggest re-running with `--exclude`.
+
+### 3. Write descriptions (the batch loop)
+```bash
+python3 $SKILL/scripts/describe.py status <root>
+python3 $SKILL/scripts/describe.py pending <root> --limit 40      # writes .project-map/pending.json
+#   -> read pending.json, write .project-map/answers.json  {"<id>": "description", ...}
+python3 $SKILL/scripts/describe.py apply <root>                   # saves them, deletes answers.json
+```
+Repeat `pending` → write answers → `apply` until nothing is pending. Each item in `pending.json` carries what you need (signature, annotations, API path, trigger, what it calls, outside calls, javadoc, the code). Use the item's exact `id` as the key. Items marked with `previousDescription` were described before but their code changed: rewrite them so they match the new code.
+
+Order is automatic: classes and functions first (entry points first), then modules (they include the class descriptions), then the one-paragraph app overview (`"app"`).
+
+**Scope.** Default `--scope core` = every class, plus functions of controllers, services, listeners, jobs, clients, filters, error handlers and components (skipping tiny private helpers and plain getters/setters). Everything else gets an automatic summary in the page from its name and Javadoc. `--scope all` also covers repositories' custom queries, mappers, config and all private helpers.
+
+**Big codebases.** If `status` shows more than ~600 pending items on a first run, tell the user the number and ask: describe everything now, or only entry points + services now and the rest later ("continue the code map descriptions")? Whichever they choose, build the page (step 5) after the first few batches so they can start using it, and rebuild at the end.
+
+**How to write a description** (this is what the user reads instead of code):
+- 1–2 sentences, at most ~40 words, plain business language. Say **what it does and why**, not how the Java works.
+- Mention side effects a reader must know: saves/deletes in the database, sends Kafka/JMS messages (name the topic), calls an outside API (name it), sends email, runs in a transaction, needs a role, throws when something is missing.
+- Use names from the code where they help ("the order-events topic", "Razorpay"), not class jargon ("autowired bean", "DTO mapping via stream").
+- Classes: their role in the business. Modules: what area of the business they cover. App: what the whole system does for whom, in 2–4 sentences.
+- Don't invent behaviour the code doesn't show. If the code is unclear, say what it visibly does.
+- Write in the language the user writes to you in.
+
+Good: `"Cancels an order: refunds it if already paid, returns the items to stock, marks it CANCELLED and posts an 'order cancelled' message to Kafka."`
+Bad: `"This method calls getOrder, then paymentService.refund, then inventoryService.release and orderRepository.save."`
+
+### 4. Business flows (first run, and when asked)
+Flows are guided walkthroughs (Next/Back) of the journeys that matter most.
+```bash
+python3 $SKILL/scripts/describe.py endpoints <root>            # all APIs, jobs, listeners
+python3 $SKILL/scripts/describe.py trace <root> "OrderController#placeOrder" --depth 5
+```
+Pick the 3–8 most important journeys (main create/submit APIs, key jobs and listeners, anything crossing services). For each, follow the trace and keep the 5–12 steps a newcomer needs, skipping trivial ones. Write `.project-map/flows.json`:
+```json
+[{"id": "place-order", "title": "Customer places an order", "summary": "From 'Place order' to confirmation email",
+  "steps": [{"m": "<exact function id>", "text": "What happens at this step, in plain words."}]}]
+```
+On update runs, `build.py` reports flows whose steps disappeared. Fix those flows, and add a flow if an important new API or job appeared. Keep existing flows otherwise.
+
+### 5. Build the page
+```bash
+python3 $SKILL/scripts/build.py <root> [--title "Readable app name"]
+```
+Tell the user where `project-map.html` is and that they can open it by double-clicking (any browser, works offline). On the first run, suggest adding `.project-map/` to `.gitignore` (ask before editing it). The team may also choose to commit `descriptions.json` and `flows.json` so everyone shares them.
+
+### 6. Finish
+Report briefly: what was scanned, how many descriptions were written or updated, flows added, anything left pending, and the path to the page. On updates, lead with what changed (new / changed / removed functions).
+
+## Updating later
+Same commands. `scan.py` re-parses only changed files and records the change set, `describe.py pending` returns only new or changed items, and `build.py` regenerates the page. Descriptions whose code changed are flagged "may be out of date" in the page until they are rewritten.
+
+## Helping with a user story
+When the user describes a story or asks "where would I change X", use the map data instead of reading the whole repo:
+1. Search `descriptions.json` and `describe.py endpoints` output for the business words in the story.
+2. `describe.py trace` the matching APIs, jobs or listeners.
+3. Answer with the flow in plain words, then the functions likely to change (`Class.function()`, file:line), similar existing features to copy, and risks (transactions, Kafka consumers, other services calling it). Point to the page location, e.g. `project-map.html#/t/<url-encoded function id>` or `#/c/<class id>/<function id>`.
+
+## What the scanner understands (and its limits)
+- Spring stereotypes and naming: controllers, services (interface → single implementation is followed automatically), JPA/Mongo/MyBatis repositories (Spring Data queries like `findByStatusAndCreatedAtBefore` are explained automatically), Feign clients (linked to the matching API in another service of the same repo), `@Scheduled`, `@KafkaListener`/JMS/Rabbit/`@EventListener`, filters, `@ControllerAdvice`, entities, DTOs, Lombok classes.
+- Outside calls via `KafkaTemplate`, `RestTemplate`, `WebClient`, `JdbcTemplate`, `JavaMailSender`, Redis, Mongo, AWS SDK, etc. Topic or URL literals are captured when written inline.
+- Java only (not Kotlin/Groovy). Calls made through reflection, AOP aspects, Spring events picked up by type, lambdas stored in variables, or interfaces with several implementations may not be linked. Say so if the user asks why a call is missing. Line numbers come from the scanned version of each file.

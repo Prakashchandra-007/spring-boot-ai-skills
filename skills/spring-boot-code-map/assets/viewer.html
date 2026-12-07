@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code Map</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--chg:#ea580c}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;flex-direction:column}
+a{color:var(--accent);cursor:pointer;text-decoration:none}
+a:hover{text-decoration:underline}
+header{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 6px 0 0}
+.chip{font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+.chip.warn{background:#fef3c7;color:#92400e}
+nav{display:flex;gap:2px}
+nav a{padding:6px 10px;border-radius:8px;color:var(--ink);font-weight:500}
+nav a.on{background:#eef2ff;color:#3730a3}
+nav a:hover{text-decoration:none;background:#f1f5f9}
+.spacer{flex:1}
+input[type=search],select{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+#q{width:280px}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;color:var(--ink)}
+button:hover{background:#f8fafc}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.crumbs{padding:7px 16px;font-size:13px;color:var(--muted);background:var(--panel);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs .sep{margin:0 6px}
+main{flex:1;display:flex;min-height:0}
+#canvasWrap{flex:1;overflow:auto;position:relative}
+#canvas{position:relative;display:flex;gap:70px;padding:22px 30px 140px;min-width:max-content;align-items:flex-start}
+#canvas.page{display:block;min-width:0;max-width:1200px;gap:0}
+svg#edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
+path.e{fill:none;stroke:#94a3b8;stroke-width:1.5;opacity:.75}
+path.e.faint{opacity:.22}
+path.e.hot{stroke:#0f172a;stroke-width:2.3;opacity:1}
+path.e.cold{opacity:.06}
+.col{display:flex;flex-direction:column;gap:12px;width:250px;position:relative;z-index:1}
+.col.wide{width:300px}
+.col h3{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.col .hint{font-size:11px;color:var(--muted);margin:-10px 0 2px}
+.card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:9px 11px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .15s,transform .15s;position:relative}
+.card:hover{box-shadow:0 4px 14px rgba(0,0,0,.09);transform:translateY(-1px)}
+.card .lbl{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--c);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card .t{font-weight:600;word-break:break-word}
+.card .cn{color:var(--muted);font-weight:500}
+.card .d{font-size:12px;color:#334155;margin-top:3px}
+.card .meta{font-size:11px;color:var(--muted);margin-top:5px}
+.card.ghost{border-style:dashed;border-left-style:solid;background:#fbfbfc}
+.card.sel{box-shadow:0 0 0 3px var(--c)}
+.card.dim{border-color:#eef0f3;border-left-color:#e2e8f0;box-shadow:none}
+.card.dim>*{opacity:.3}
+.card.chg::after{content:"changed";position:absolute;top:-8px;right:8px;background:var(--chg);color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:6px;letter-spacing:.03em}
+.card.new::after{content:"new";background:#16a34a}
+.card.pulse{animation:pulse 1.1s ease-out 2}
+@keyframes pulse{0%{transform:scale(1)}30%{transform:scale(1.04)}100%{transform:scale(1)}}
+.verb{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;color:#fff;background:#64748b;letter-spacing:0}
+.verb.GET{background:#16a34a}.verb.POST{background:#2563eb}.verb.PUT{background:#d97706}.verb.DELETE{background:#dc2626}.verb.PATCH{background:#7c3aed}
+.path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:#334155;text-transform:none;letter-spacing:0;font-weight:500}
+.trig{font-size:10px;padding:1px 6px;border-radius:4px;background:#ccfbf1;color:#115e59;text-transform:none;letter-spacing:0}
+.mhead{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.mhead b{font-size:14px}
+.more{font-size:12px;color:var(--muted);padding:4px 2px}
+aside{width:420px;flex-shrink:0;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px 18px 140px}
+aside h2{margin:6px 0 2px;font-size:19px;word-break:break-word}
+aside h4{margin:18px 0 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;color:#fff;background:var(--c)}
+.explain{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;color:#334155;margin-top:8px}
+.warnbox{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:6px 10px;font-size:12px;color:#9a3412;margin-top:8px}
+.when{background:#ecfeff;border:1px solid #a5f3fc;border-radius:8px;padding:6px 10px;font-size:13px;margin-top:8px}
+.auto{color:var(--muted);font-style:italic}
+ul.links{list-style:none;padding:0;margin:0}
+ul.links li{padding:3px 0}
+ul.links small{color:var(--muted)}
+.tech{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 0;font:11.5px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:auto;max-height:480px;margin:6px 0 0}
+pre.code .ln{display:inline-block;width:42px;text-align:right;padding-right:10px;color:#64748b;user-select:none}
+details summary{cursor:pointer;font-weight:600;font-size:13px;margin-top:14px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;background:var(--c);display:inline-block;flex-shrink:0}
+.searchbox{position:relative}
+#results{position:absolute;top:40px;right:0;background:#fff;border:1px solid var(--line);border-radius:8px;width:420px;max-height:420px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.12);display:none;z-index:30}
+#results div{padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px}
+#results div:hover,#results div.act{background:#f1f5f9}
+#results small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flowBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0f172a;color:#fff;border-radius:12px;padding:12px 16px;display:none;gap:10px;align-items:center;max-width:780px;width:calc(100% - 40px);box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:40}
+#flowBar button{background:#1e293b;color:#fff;border-color:#334155}
+#flowBar button.primary{background:var(--accent);border-color:var(--accent)}
+#flowBar .txt{flex:1}
+#flowBar .step{font-size:11px;opacity:.7}
+dialog{border:none;border-radius:12px;max-width:640px;padding:20px 24px}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+dialog dt{font-weight:700;margin-top:10px}
+dialog dd{margin:2px 0 0;color:#334155}
+.pg h2{margin:4px 0 4px}
+.pg .sub{color:var(--muted);margin-bottom:14px}
+table.t{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+table.t th{background:#f8fafc;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+table.t td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t tr:hover td{background:#fafbfc}
+.sect{margin:22px 0 8px;font-size:13px;font-weight:700}
+ul.tree{list-style:none;margin:0;padding-left:22px;border-left:1px dashed #cbd5e1}
+ul.tree.root{border-left:none;padding-left:0}
+ul.tree li{margin:3px 0}
+.tn{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:8px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--c);max-width:1000px}
+.tn .tg{border:none;background:none;padding:0 2px;width:18px;color:var(--muted);font-size:12px;line-height:20px}
+.tn .nm{font-weight:600;white-space:nowrap}
+.tn .td{font-size:12.5px;color:#475569}
+.tn.ext{border-left-color:#db2777;background:#fdf2f8;color:#831843;font-size:12.5px}
+.tn.rec{opacity:.6}
+.fcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px;display:flex;gap:16px;align-items:center}
+.fcard .x{flex:1}
+.empty{color:var(--muted);padding:20px;background:#fff;border:1px dashed var(--line);border-radius:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="appName"></h1>
+  <span id="stack" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+  <nav id="nav">
+    <a data-href="#/" data-nav="home">Map</a>
+    <a data-href="#/endpoints" data-nav="endpoints">APIs &amp; jobs</a>
+    <a data-href="#/flows" data-nav="flows">Flows</a>
+    <a data-href="#/changes" data-nav="changes">What changed</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="searchbox"><input id="q" type="search" placeholder="Search class, function, API path… ( / )" autocomplete="off"><div id="results"></div></div>
+  <button id="glossBtn" title="Glossary">? Words</button>
+</header>
+<div class="crumbs" id="crumbs"></div>
+<main>
+  <div id="canvasWrap"><div id="canvas"></div></div>
+  <aside id="panel"></aside>
+</main>
+<div id="flowBar">
+  <div class="txt"><div class="step" id="flowStep"></div><div id="flowText"></div></div>
+  <button id="fPrev">&#9664; Back</button><button id="fNext" class="primary">Next &#9654;</button><button id="fClose" title="Stop">&#10005;</button>
+</div>
+<dialog id="gloss"></dialog>
+<script>window.__DATA__=/*__DATA__*/null;</script>
+<script>
+"use strict";
+const D = window.__DATA__;
+const C = D.classes, M = D.methods, DESC = D.desc || {}, META = D.meta;
+const MODS = {}; D.modules.forEach(m => MODS[m.id] = m);
+const MULTI = (D.meta.groups || []).length > 1;
+const modName = id => { const m = MODS[id]; if (!m) return id || ""; return MULTI && m.group ? m.group + " › " + m.name : m.name; };
+
+/* ---------------- vocabulary ---------------- */
+const LAYERS = {
+  controller:{label:"API entry (Controller)",short:"API entry",color:"#2563eb",col:"entry",explain:"Receives requests from screens, apps or other systems (REST APIs) and passes them on. It should not contain business rules."},
+  listener:{label:"Message listener",short:"Listener",color:"#7c3aed",col:"entry",explain:"Waits for messages (Kafka, JMS, RabbitMQ, events) and reacts to them. Work arrives here without anyone calling an API."},
+  scheduler:{label:"Scheduled job",short:"Timer job",color:"#0d9488",col:"entry",explain:"Runs automatically at set times (cron / fixed rate). Nobody clicks anything; the clock starts it."},
+  security:{label:"Security / filter",short:"Filter",color:"#dc2626",col:"entry",explain:"Runs before requests reach the API entry points: checks login, tokens, permissions, logging."},
+  errorhandler:{label:"Error handler",short:"Errors",color:"#be123c",col:"entry",explain:"Turns errors thrown anywhere into clean HTTP responses (status code + message)."},
+  service:{label:"Business logic (Service)",short:"Service",color:"#16a34a",col:"logic",explain:"The 'brain': business rules and decisions live here. Services coordinate repositories, clients and other services."},
+  component:{label:"Helper component",short:"Component",color:"#65a30d",col:"logic",explain:"A Spring-managed helper with a focused job, e.g. validation or calculations."},
+  mapper:{label:"Mapper / converter",short:"Mapper",color:"#84cc16",col:"logic",explain:"Converts data from one shape to another, e.g. database record to API response."},
+  repository:{label:"Database access (Repository)",short:"Repository",color:"#d97706",col:"data",explain:"Reads and writes one kind of data in the database. Spring often writes the query for you from the function name."},
+  client:{label:"Connector to outside (Client)",short:"Client",color:"#0891b2",col:"data",explain:"Talks to something outside this application: another service's API, a payment company, Kafka, email…"},
+  entity:{label:"Database table (Entity)",short:"Entity",color:"#6b7280",col:"model",explain:"Describes one database table: each field is a column."},
+  model:{label:"Data object (DTO / model)",short:"Data object",color:"#94a3b8",col:"model",explain:"Carries data around: API requests/responses, messages, enums. Little or no logic."},
+  config:{label:"Configuration",short:"Config",color:"#a16207",col:"support",explain:"Sets things up at start-up: security rules, beans, connections, properties."},
+  app:{label:"Application start",short:"App",color:"#334155",col:"support",explain:"The class that starts the Spring Boot application."},
+  exception:{label:"Error type",short:"Exception",color:"#e11d48",col:"support",explain:"A named kind of error the code can raise."},
+  util:{label:"Utility",short:"Util",color:"#9ca3af",col:"support",explain:"Small reusable helpers and constants."},
+  other:{label:"Other",short:"Other",color:"#9ca3af",col:"support",explain:"A class that doesn't fit the usual Spring roles."},
+  external:{label:"Outside system",short:"Outside",color:"#db2777",col:"data",explain:"Something outside this application."}
+};
+const LAY = l => LAYERS[l] || LAYERS.other;
+const COLS = [["entry","Entry points","How work arrives: APIs, jobs, messages"],["logic","Business logic","Where the decisions are made"],["data","Data & connectors","Database and calls to other systems"],["model","Data shapes","Tables and objects that carry data"],["support","Setup & helpers","Configuration, errors, utilities"]];
+const TRIG = {scheduled:"⏰ scheduled",kafka:"Kafka listener",jms:"JMS listener",rabbit:"RabbitMQ listener",event:"Event listener",startup:"Runs at start-up",aws:"AWS listener",stream:"Stream listener"};
+const EXTK = {kafka:"Sends a Kafka message",http:"Calls an outside HTTP API",sql:"Runs SQL directly",jms:"Sends a JMS message",rabbit:"Sends a RabbitMQ message",mongo:"Talks to MongoDB",redis:"Uses Redis cache",event:"Publishes an internal event",stream:"Sends a stream message",mail:"Sends an email",aws:"Calls AWS",search:"Queries the search engine"};
+const ANN = {
+  Transactional:"Runs inside a database transaction: either everything it saves succeeds, or all of it is undone.",
+  Async:"Runs in the background; whoever calls it does not wait for it to finish.",
+  Cacheable:"The result is cached: repeated calls with the same input skip the work.",CacheEvict:"Clears cached results when it runs.",
+  PreAuthorize:"Only users with the required role/permission may call it.",Secured:"Only users with the required role may call it.",RolesAllowed:"Only users with the listed roles may call it.",
+  Retryable:"Automatically retried if it fails.",Valid:"Incoming data is validated (required fields, formats) before the code runs.",Validated:"Incoming data is validated before the code runs.",
+  Scheduled:"Started automatically by a timer.",KafkaListener:"Started when a Kafka message arrives.",EventListener:"Started when an internal application event is published.",
+  Override:"Implements or replaces a function defined in an interface or parent class.",Bean:"Creates an object Spring will manage and inject elsewhere.",
+  ExceptionHandler:"Handles a specific kind of error.",Deprecated:"Marked as old; should not be used in new code.",Query:"Uses a hand-written database query.",Modifying:"The query changes data (update/delete)."
+};
+
+/* ---------------- helpers ---------------- */
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const trunc = (s, n) => !s ? "" : (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const uniq = a => [...new Set(a)];
+const enc = encodeURIComponent;
+const KEYS = new Map(); let kc = 0;
+const K = (id, col) => { const k = (col || "") + "\u0001" + id; if (!KEYS.has(k)) KEYS.set(k, "n" + (kc++)); return KEYS.get(k); };
+const words = n => n.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+const clsHref = (cid, mid) => "#/c/" + enc(cid) + (mid ? "/" + enc(mid) : "");
+const mHref = mid => M[mid] ? clsHref(M[mid].cls, mid) : "#/";
+const mName = (mid, withCls) => { const m = M[mid]; if (!m) return mid; const n = m.name === "<init>" ? "constructor" : m.name; return (withCls ? C[m.cls].name + "." : "") + n + "()"; };
+
+const REPO_BUILTIN = {save:"Saves the record to the database (insert if new, update if it exists).",saveAll:"Saves several records at once.",saveAndFlush:"Saves the record and writes it to the database immediately.",
+  findById:"Loads one record by its ID (may be empty if not found).",findAll:"Loads all records (optionally filtered, sorted or paged).",findAllById:"Loads the records with the given IDs.",
+  deleteById:"Deletes the record with this ID.",delete:"Deletes the given record.",deleteAll:"Deletes records.",existsById:"Checks whether a record with this ID exists.",count:"Counts the records.",
+  getById:"Gets a reference to the record with this ID.",getReferenceById:"Gets a reference to the record with this ID.",getOne:"Gets a reference to the record with this ID.",flush:"Writes pending changes to the database now."};
+function autoDesc(id) {
+  if (id.startsWith("module:")) { const cs = Object.values(C).filter(c => c.module === id.slice(7)).sort((a, b) => (LAY(a.layer).col > LAY(b.layer).col) - (LAY(a.layer).col < LAY(b.layer).col));
+    return "Contains " + cs.slice(0, 4).map(c => c.name).join(", ") + (cs.length > 4 ? " and " + (cs.length - 4) + " more" : "") + "."; }
+  if (id === "app") return "";
+  const m = M[id];
+  if (!m) { const c = C[id]; return c ? (c.doc || LAY(c.layer).short + " " + words(c.name.split(".").pop()) + ".") : ""; }
+  if (m.doc) return m.doc;
+  if (m.builtin || C[m.cls].layer === "repository") {
+    if (REPO_BUILTIN[m.name]) return REPO_BUILTIN[m.name] + " (built into Spring Data)";
+    const q = m.name.match(/^(find|get|read|query|search|stream|count|exists|delete|remove)(All|First\d*|Top\d*)?(Distinct)?By(.+)$/);
+    if (q) {
+      let [, verb, , , rest] = q; let order = "";
+      const ob = rest.split("OrderBy"); rest = ob[0]; if (ob[1]) order = ", sorted by " + words(ob[1].replace(/(Asc|Desc)$/, "")) + (/Desc$/.test(ob[1]) ? " (newest/highest first)" : "");
+      const crit = rest.split(/(And|Or)(?=[A-Z])/).map(p => p === "And" ? "and" : p === "Or" ? "or" : words(p).replace(/ (before|after|between|like|containing|in|not|is null|greater than|less than)$/, " $1")).join(" ");
+      const v = {find:"Finds records",get:"Finds records",read:"Finds records",query:"Finds records",search:"Finds records",stream:"Streams records",count:"Counts records",exists:"Checks whether a record exists",delete:"Deletes records",remove:"Deletes records"}[verb];
+      return v + " by " + crit + order + ". (Query generated by Spring from the function name.)";
+    }
+  }
+  if (m.name === "<init>") return "Creates a " + C[m.cls].name + " and receives the parts it needs.";
+  const w = words(m.name).split(" ");
+  const V = {get:"Gets",find:"Finds",load:"Loads",fetch:"Fetches",create:"Creates",save:"Saves",add:"Adds",update:"Updates",delete:"Deletes",remove:"Removes",validate:"Checks",check:"Checks",verify:"Verifies",send:"Sends",publish:"Publishes",process:"Processes",handle:"Handles",calculate:"Calculates",compute:"Calculates",build:"Builds",to:"Converts to",map:"Converts",convert:"Converts",is:"Checks whether it is",has:"Checks whether it has",can:"Checks whether it can",sync:"Synchronises",run:"Runs",execute:"Runs",apply:"Applies",cancel:"Cancels",register:"Registers",init:"Sets up",on:"Reacts to"};
+  if (!V[w[0]] && w.length === 1) return "No description yet for " + C[m.cls].name + "." + m.name + "().";
+  const first = V[w[0]] || (w[0][0].toUpperCase() + w[0].slice(1));
+  return first + (w.length > 1 ? " " + w.slice(1).join(" ") : "") + ".";
+}
+function desc(id) {
+  const d = DESC[id];
+  if (d && d.t) return {t: d.t, s: d.s, auto: false};
+  return {t: autoDesc(id), s: false, auto: true};
+}
+function descHtml(id) {
+  const d = desc(id);
+  return `<div class="${d.auto ? "auto" : ""}">${esc(d.t)}${d.auto ? " <small>(auto summary)</small>" : ""}</div>` +
+    (d.s ? `<div class="warnbox">⚠ The code changed after this description was written. It may be out of date until the skill is run again.</div>` : "");
+}
+function cronText(t) {
+  if (!t) return "";
+  const fr = t.detail.match(/^(fixedRate|fixedDelay)\s*=\s*(\d+)/);
+  if (fr) { const ms = +fr[2]; const s = ms / 1000; const txt = s % 3600 === 0 ? s / 3600 + " hour(s)" : s % 60 === 0 ? s / 60 + " minute(s)" : s + " second(s)"; return "every " + txt + (fr[1] === "fixedDelay" ? " after the previous run finishes" : ""); }
+  const cm = t.detail.match(/cron\s*=\s*(.+)/);
+  if (cm) {
+    const f = cm[1].trim().split(/\s+/);
+    if (f.length === 6 && f[3] === "*" && f[4] === "*") {
+      const [s, mi, h, , , dw] = f; const dayTxt = dw === "*" || dw === "?" ? "every day" : "on " + dw;
+      if (/^\d+$/.test(mi) && /^\d+$/.test(h)) return dayTxt + " at " + h.padStart(2, "0") + ":" + mi.padStart(2, "0");
+      if (/^\d+$/.test(mi) && h === "*") return "every hour at minute " + mi;
+      const step = mi.match(/^0?\/(\d+)$|^\*\/(\d+)$/); if (step && h === "*") return "every " + (step[1] || step[2]) + " minutes";
+    }
+    return "cron " + cm[1];
+  }
+  return t.detail;
+}
+function trivial(m) {
+  if (!m) return true;
+  if (m.builtin) return false;
+  const span = (m.endLine || m.line) - m.line;
+  return (/^(get|set|is|has)[A-Z]/.test(m.name) && span <= 3) || ["equals","hashCode","toString"].includes(m.name) || (m.name === "<init>" && span <= 6);
+}
+
+const NOISE_RE = /^(get|set|is|has)[A-Z]|^(builder|build|of|valueOf|values|toString|equals|hashCode|name|ordinal)$/;
+function noise(id) { const m = M[id]; if (!m) return true; const l = C[m.cls].layer; return (l === "model" || l === "entity") && NOISE_RE.test(m.name); }
+const realCalls = m => uniq((m.calls || []).map(x => x.to)).filter(x => M[x] && !noise(x));
+const isRemote = (m, to) => (m.calls || []).some(x => x.to === to && x.remote);
+
+/* ---------------- indexes ---------------- */
+const callers = {}, clsUses = {}, clsUsedBy = {}, modUses = {}, modUsedBy = {};
+const add = (o, k, v) => { (o[k] || (o[k] = new Set())).add(v); };
+for (const [id, m] of Object.entries(M)) {
+  for (const c of m.calls || []) {
+    (callers[c.to] || (callers[c.to] = [])).push({from: id, line: c.line});
+    const t = M[c.to]; if (!t) continue;
+    if (t.cls !== m.cls) { add(clsUses, m.cls, t.cls); add(clsUsedBy, t.cls, m.cls);
+      const a = C[m.cls].module, b = C[t.cls].module; if (a !== b) { add(modUses, a, b); add(modUsedBy, b, a); } }
+  }
+}
+const CH = D.changes || {};
+const chM = new Set([...(CH.changed || [])]), newM = new Set(CH.added || []), newC = new Set(CH.addedClasses || []);
+const chC = new Set(); [...chM, ...newM].forEach(id => M[id] && chC.add(M[id].cls));
+const chMod = new Set(); [...chC, ...newC].forEach(id => C[id] && chMod.add(C[id].module));
+const chgClass = id => newM.has(id) || newC.has(id) ? "chg new" : (chM.has(id) || chC.has(id) ? "chg" : "");
+
+/* ---------------- cards ---------------- */
+function mcard(id, col, o) {
+  o = o || {}; const m = M[id]; if (!m) return "";
+  const c = C[m.cls], L = LAY(c.layer), d = desc(id);
+  let tag = "";
+  if (m.endpoint) tag = `<span class="verb ${m.endpoint.verb}">${m.endpoint.verb}</span><span class="path">${esc(m.endpoint.path)}</span>`;
+  else if (m.trigger) tag = `<span class="trig">${esc(TRIG[m.trigger.kind] || m.trigger.kind)}${m.trigger.kind === "scheduled" ? " · " + esc(cronText(m.trigger)) : m.trigger.detail ? " · " + esc(trunc(m.trigger.detail, 30)) : ""}</span>`;
+  else if (m.outbound) tag = `<span class="trig">calls ${esc(m.outbound.verb)} ${esc(m.outbound.path)}</span>`;
+  else if (m.builtin) tag = `<span class="trig">built-in query</span>`;
+  const label = o.showCls ? L.short : (m.mods.includes("private") ? "private" : "");
+  return `<div class="card ${o.sel ? "sel" : ""} ${chgClass(id)}" style="--c:${L.color}" data-node="${K(id, col)}" data-mid="${esc(id)}">
+    <div class="lbl">${o.remote ? '<span class="trig" style="background:#fce7f3;color:#9d174d">over the network</span>' : ""}${esc(label)}${tag}</div>
+    <div class="t">${o.showCls ? `<span class="cn">${esc(c.name)}.</span>` : ""}${esc(mName(id))}</div>
+    <div class="d">${esc(trunc(d.t, o.long ? 240 : 130))}</div></div>`;
+}
+function ccard(cid, col, o) {
+  o = o || {}; const c = C[cid]; if (!c) return ""; const L = LAY(c.layer);
+  const ms = c.methods.filter(x => M[x] && !M[x].builtin);
+  const eps = ms.filter(x => M[x].endpoint).length, jobs = ms.filter(x => M[x].trigger).length;
+  const pl = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const meta = [pl(ms.length, "function"), eps ? pl(eps, "API") : "", jobs ? pl(jobs, "trigger") : "", c.kind !== "class" ? c.kind : ""].filter(Boolean).join(" · ");
+  return `<div class="card ${o.ghost ? "ghost" : ""} ${o.sel ? "sel" : ""} ${chgClass(cid)}" style="--c:${L.color}" data-node="${K(cid, col)}" data-cid="${esc(cid)}" ${o.ghost ? 'data-ghost="1"' : ""}>
+    <div class="lbl">${esc(L.short)}${o.ghost ? " · " + esc(modName(c.module)) : ""}</div>
+    <div class="t">${esc(c.name)}</div>
+    ${o.ghost ? "" : `<div class="d">${esc(trunc(desc(cid).t, 150))}</div>`}
+    <div class="meta">${meta}</div></div>`;
+}
+function col(title, hint, inner, cls) { return inner ? `<div class="col ${cls || ""}"><h3>${title}</h3>${hint ? `<div class="hint">${hint}</div>` : ""}${inner}</div>` : ""; }
+function linkM(mid, extra) { const m = M[mid]; if (!m) return ""; return `<li><a data-href="${esc(mHref(mid))}">${esc(mName(mid, true))}</a> <small>· ${esc(LAY(C[m.cls].layer).short)}${extra ? " · " + extra : ""}</small></li>`; }
+function linkC(cid) { const c = C[cid]; return c ? `<li><a data-href="${esc(clsHref(cid))}">${esc(c.name)}</a> <small>· ${esc(LAY(c.layer).short)} · ${esc(modName(c.module))}</small></li>` : ""; }
+function extText(e) { return (EXTK[e.kind] || "Calls outside") + (e.target ? ": " + e.target : "") + "  (" + e.type + "." + e.call + ")"; }
+
+/* ---------------- state + rendering ---------------- */
+const S = {route: "home", arg: null, arg2: null, sel: null, edges: [], lazy: false};
+const $ = id => document.getElementById(id);
+
+function setPage(o) {
+  const cv = $("canvas");
+  cv.className = o.page ? "page" : "";
+  cv.innerHTML = o.canvas;
+  $("panel").innerHTML = o.panel;
+  $("panel").scrollTop = 0;
+  $("crumbs").innerHTML = o.crumbs;
+  S.edges = o.edges || []; S.lazy = !!o.lazy;
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === o.nav));
+  requestAnimationFrame(() => { drawEdges(); highlight(S.selKey); if (o.after) o.after(); });
+}
+function crumbs(parts) { return parts.map(p => p.href ? `<a data-href="${esc(p.href)}">${esc(p.t)}</a>` : esc(p.t)).join('<span class="sep">›</span>'); }
+
+function drawEdges() {
+  const cv = $("canvas");
+  const old = cv.querySelector("svg#edges"); if (old) old.remove();
+  if (!S.edges.length) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg"); svg.id = "edges";
+  svg.setAttribute("width", cv.scrollWidth); svg.setAttribute("height", cv.scrollHeight);
+  svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#94a3b8"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0f172a"/></marker></defs>`;
+  const base = cv.getBoundingClientRect();
+  const box = el => { const r = el.getBoundingClientRect(); return {l: r.left - base.left, r: r.right - base.left, cy: (r.top + r.bottom) / 2 - base.top}; };
+  const cache = {};
+  const get = k => cache[k] !== undefined ? cache[k] : (cache[k] = cv.querySelector(`[data-node="${k}"]`));
+  for (const e of S.edges) {
+    if (S.lazy && S.selKey && e.a !== S.selKey && e.b !== S.selKey) continue;
+    if (S.lazy && !S.selKey) continue;
+    const A = get(e.a), B = get(e.b); if (!A || !B || A === B) continue;
+    const a = box(A), b = box(B); let d;
+    if (b.l > a.r + 4) { const dx = (b.l - a.r) / 2; d = `M${a.r},${a.cy} C${a.r + dx},${a.cy} ${b.l - dx},${b.cy} ${b.l},${b.cy}`; }
+    else if (a.l > b.r + 4) { const dx = (a.l - b.r) / 2; d = `M${a.l},${a.cy} C${a.l - dx},${a.cy} ${b.r + dx},${b.cy} ${b.r},${b.cy}`; }
+    else { const o = 34; d = `M${a.r},${a.cy} C${a.r + o},${a.cy} ${b.r + o},${b.cy} ${b.r},${b.cy}`; }
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d); p.setAttribute("class", "e" + (e.faint ? " faint" : "")); p.setAttribute("marker-end", "url(#ah)");
+    p.dataset.a = e.a; p.dataset.b = e.b; svg.appendChild(p);
+  }
+  cv.prepend(svg);
+}
+function highlight(k) {
+  const cv = $("canvas");
+  cv.querySelectorAll(".card.dim,.card.sel").forEach(el => el.classList.remove("dim", "sel"));
+  cv.querySelectorAll("path.e").forEach(p => { p.classList.remove("hot", "cold"); p.setAttribute("marker-end", "url(#ah)"); });
+  if (S.fixedSel) S.fixedSel.forEach(x => { const el = cv.querySelector(`[data-node="${x}"]`); if (el) el.classList.add("sel"); });
+  if (!k || !cv.querySelector(`[data-node="${k}"]`)) return;
+  const near = new Set([k]);
+  cv.querySelectorAll("path.e").forEach(p => {
+    if (p.dataset.a === k || p.dataset.b === k) { p.classList.add("hot"); p.setAttribute("marker-end", "url(#ahs)"); near.add(p.dataset.a); near.add(p.dataset.b); }
+    else p.classList.add("cold");
+  });
+  cv.querySelectorAll(".card[data-node]").forEach(el => { const n = el.dataset.node; if (n === k) el.classList.add("sel"); else if (!near.has(n)) el.classList.add("dim"); });
+}
+
+/* ---------------- HOME ---------------- */
+function homePanel() {
+  const cnt = META.counts || {};
+  const appD = desc("app");
+  const lay = ["controller","service","repository","client","listener","scheduler","entity"].filter(l => cnt[l]).map(l => `<li>${cnt[l]} × ${esc(LAY(l).label)}</li>`).join("");
+  const nch = (CH.added || []).length + (CH.changed || []).length + (CH.removed || []).length + (CH.addedClasses || []).length;
+  return `<span class="badge" style="--c:#334155">Whole system</span><h2>${esc(META.title || META.project)}</h2>
+    ${appD.auto ? `<div class="auto">No overview written yet. Run the skill to add plain-English descriptions.</div>` : descHtml("app")}
+    <h4>How to read this map</h4>
+    <div class="explain">Each box is a <b>module</b> (an area of the business). Arrows mean “uses”. Hover a module to see what it depends on, click to open it. Inside you can click down to classes, then to single functions, and follow every call. Orange <b>changed</b> labels show what changed since the previous scan.</div>
+    <h4>At a glance</h4><ul class="links"><li>${D.modules.length} modules · ${Object.keys(C).length} classes · ${META.methods} functions</li><li>${META.endpoints} API endpoints · ${Object.values(M).filter(m => m.trigger).length} jobs/listeners</li>${lay}</ul>
+    <h4>Start here</h4><ul class="links"><li><a data-href="#/endpoints">See every API and background job →</a></li>${(D.flows || []).slice(0, 5).map(f => `<li><a data-flow="${esc(f.id)}">▶ Walk through: ${esc(f.title)}</a></li>`).join("")}
+    ${nch ? `<li><a data-href="#/changes">${nch} changes since the previous scan →</a></li>` : ""}</ul>
+    <h4>Colour key</h4><div class="legend">${["controller","listener","scheduler","service","repository","client","entity","model","config"].map(l => `<span style="--c:${LAY(l).color}"><i></i>${esc(LAY(l).short)}</span>`).join("")}</div>
+    <h4>Scan</h4><div class="tech">Scanned ${esc(META.scannedAt)} · ${META.javaFiles} Java files<br>${esc(META.root)}</div>`;
+}
+function renderHome() {
+  S.selKey = null; S.fixedSel = null;
+  const roles = {api: [], bg: [], shared: []};
+  for (const m of D.modules) {
+    const cs = Object.values(C).filter(c => c.module === m.id);
+    const has = l => cs.some(c => c.layer === l);
+    (has("controller") ? roles.api : (has("listener") || has("scheduler")) ? roles.bg : roles.shared).push({m, cs});
+  }
+  const mcardH = ({m, cs}) => {
+    const by = l => l === "controller" ? cs.reduce((n, c) => n + c.methods.filter(x => M[x] && M[x].endpoint).length, 0) : cs.filter(c => c.layer === l).length;
+    const meta = [["controller","API"],["service","service"],["repository","repo"],["client","client"],["listener","listener"],["scheduler","job"],["entity","table"]].map(([l, n]) => by(l) ? by(l) + " " + n + (by(l) > 1 ? "s" : "") : "").filter(Boolean).join(" · ");
+    const d = desc("module:" + m.id);
+    const color = has0(cs, "controller") ? "#2563eb" : has0(cs, "listener") || has0(cs, "scheduler") ? "#7c3aed" : "#64748b";
+    return `<div class="card ${chMod.has(m.id) ? "chg" : ""}" style="--c:${color}" data-node="${K(m.id, "mod")}" data-mod="${esc(m.id)}">
+      <div class="lbl">Module${m.group ? " · " + esc(m.group) : ""}</div><div class="t">${esc(m.name)}</div>
+      <div class="d">${esc(trunc(d.t, 170))}</div><div class="meta">${meta || cs.length + (cs.length === 1 ? " class" : " classes")}</div></div>`;
+  };
+  const edges = [];
+  for (const [a, set] of Object.entries(modUses)) for (const b of set) edges.push({a: K(a, "mod"), b: K(b, "mod"), faint: true});
+  const groups = META.groups || [];
+  if (groups.length > 1) {
+    const canvasG = groups.map(g => { const ms = D.modules.filter(m => m.group === g).map(m => ({m, cs: Object.values(C).filter(c => c.module === m.id)}));
+      ms.sort((a, b) => (has0(b.cs, "controller") - has0(a.cs, "controller")) || a.m.name.localeCompare(b.m.name));
+      return col(esc(g), ms.reduce((n, x) => n + x.cs.length, 0) + " classes", ms.map(mcardH).join("")); }).join("");
+    setPage({canvas: canvasG, panel: homePanel(), crumbs: crumbs([{t: "🏠 Whole system"}]), edges, nav: "home"});
+    return;
+  }
+  const canvas = col("Business areas with APIs", "Modules people or other systems call", roles.api.map(mcardH).join(""), "wide") +
+    col("Background work", "Driven by timers or messages", roles.bg.map(mcardH).join(""), "wide") +
+    col("Shared & core", "Used by other modules", roles.shared.map(mcardH).join(""), "wide");
+  setPage({canvas, panel: homePanel(), crumbs: crumbs([{t: "🏠 Whole system"}]), edges, nav: "home"});
+}
+const has0 = (cs, l) => cs.some(c => c.layer === l);
+
+/* ---------------- MODULE ---------------- */
+function modulePanel(mid) {
+  const m = MODS[mid]; const cs = Object.values(C).filter(c => c.module === mid);
+  const eps = cs.flatMap(c => c.methods.filter(x => M[x] && M[x].endpoint));
+  const trg = cs.flatMap(c => c.methods.filter(x => M[x] && M[x].trigger));
+  return `<span class="badge" style="--c:#334155">Module</span><h2>${esc(m.name)}</h2>${m.group ? `<div class="tech">${esc(m.group)}</div>` : ""}${descHtml("module:" + mid)}
+    <div class="explain">Click a class to see what it does; double-click (or “Open”) to go inside it and follow its functions. Dashed boxes live in other modules.</div>
+    ${eps.length ? `<h4>APIs in this module</h4><ul class="links">${eps.map(x => linkM(x, `<span class="verb ${M[x].endpoint.verb}">${M[x].endpoint.verb}</span> ${esc(M[x].endpoint.path)}`)).join("")}</ul>` : ""}
+    ${trg.length ? `<h4>Runs automatically</h4><ul class="links">${trg.map(x => linkM(x, esc(M[x].trigger.kind === "scheduled" ? cronText(M[x].trigger) : (TRIG[M[x].trigger.kind] || "") + " " + M[x].trigger.detail))).join("")}</ul>` : ""}
+    ${modUses[mid] ? `<h4>Depends on modules</h4><ul class="links">${[...modUses[mid]].map(x => `<li><a data-href="#/m/${enc(x)}">${esc(modName(x))}</a></li>`).join("")}</ul>` : ""}
+    ${modUsedBy[mid] ? `<h4>Used by modules</h4><ul class="links">${[...modUsedBy[mid]].map(x => `<li><a data-href="#/m/${enc(x)}">${esc(modName(x))}</a></li>`).join("")}</ul>` : ""}`;
+}
+function classPanel(cid) {
+  const c = C[cid], L = LAY(c.layer);
+  const ms = c.methods.filter(x => M[x] && !trivial(M[x]));
+  const deps = c.fields.filter(f => f.ref && C[f.ref]);
+  return `<span class="badge" style="--c:${L.color}">${esc(L.label)}</span> <small style="color:var(--muted)">in <a data-href="#/m/${enc(c.module)}">${esc(modName(c.module))}</a></small>
+    <h2>${esc(c.name)}</h2><div class="tech">${esc(c.id)}</div>
+    <h4>What it does</h4>${descHtml(cid)}
+    <div class="explain"><b>${esc(L.short)}:</b> ${esc(L.explain)}</div>
+    <div class="btns"><button class="primary" data-href="${esc(clsHref(cid))}">Open class →</button></div>
+    <h4>Functions (${ms.length})</h4><ul class="links">${ms.slice(0, 60).map(x => `<li><a data-href="${esc(mHref(x))}">${esc(mName(x))}</a> <small>· ${esc(trunc(desc(x).t, 80))}</small></li>`).join("")}</ul>
+    ${deps.length ? `<h4>Things it uses (injected)</h4><ul class="links">${deps.map(f => linkC(f.ref)).join("")}</ul>` : ""}
+    ${clsUsedBy[cid] ? `<h4>Used by</h4><ul class="links">${[...clsUsedBy[cid]].map(linkC).join("")}</ul>` : ""}`;
+}
+function renderModule(mid, selCid) {
+  if (!MODS[mid]) return renderHome();
+  S.fixedSel = null;
+  const own = Object.values(C).filter(c => c.module === mid).sort((a, b) => a.name.localeCompare(b.name));
+  const ownIds = new Set(own.map(c => c.id));
+  const cols = {entry: [], logic: [], data: [], model: [], support: []};
+  own.forEach(c => cols[LAY(c.layer).col].push(ccard(c.id, "m")));
+  const usedByOther = new Set(), usesOther = new Set();
+  own.forEach(c => { (clsUses[c.id] || []).forEach(t => { if (!ownIds.has(t)) usesOther.add(t); }); (clsUsedBy[c.id] || []).forEach(t => { if (!ownIds.has(t)) usedByOther.add(t); }); });
+  const cap = (set, n) => { const a = [...set]; return a.slice(0, n).map(x => ccard(x, "m", {ghost: true})).join("") + (a.length > n ? `<div class="more">+ ${a.length - n} more (see side panel of each class)</div>` : ""); };
+  const edges = [];
+  const shown = new Set([...ownIds, ...[...usedByOther].slice(0, 15), ...[...usesOther].slice(0, 15)]);
+  for (const a of shown) for (const b of (clsUses[a] || [])) if (shown.has(b) && (ownIds.has(a) || ownIds.has(b))) edges.push({a: K(a, "m"), b: K(b, "m")});
+  const canvas = col("Called from other modules", "", cap(usedByOther, 15)) +
+    COLS.map(([k, t, h]) => col(t, h, cols[k].join(""))).join("") +
+    col("Uses from other modules", "", cap(usesOther, 15));
+  S.selKey = selCid ? K(selCid, "m") : null;
+  setPage({canvas, panel: selCid ? classPanel(selCid) : modulePanel(mid), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(mid)}]), edges, lazy: edges.length > 160, nav: "home"});
+}
+
+/* ---------------- CLASS (function level) ---------------- */
+function methodPanel(mid) {
+  const m = M[mid], c = C[m.cls], L = LAY(c.layer);
+  const cl = uniq((callers[mid] || []).map(x => x.from));
+  const anns = (m.anns || []).filter(a => ANN[a]);
+  const impl = c.kind === "interface" ? (c.implementedBy || []).map(i => (C[i] ? C[i].methods.find(x => M[x] && M[x].name === m.name) : null)).filter(Boolean) : [];
+  const abs = META.root.replace(/\\/g, "/") + "/" + c.file;
+  const code = m.snippet ? m.snippet.split("\n").map((l, i) => `<span class="ln">${m.line + i}</span>${esc(l)}`).join("\n") : "";
+  return `<span class="badge" style="--c:${L.color}">Function</span> <small style="color:var(--muted)">in <a data-href="${esc(clsHref(c.id))}">${esc(c.name)}</a> · <a data-href="#/m/${enc(c.module)}">${esc(modName(c.module))}</a></small>
+    <h2>${esc(mName(mid))}</h2>
+    <div class="tech">${esc((m.ret ? m.ret + " " : "") + m.name + "(" + m.params.map(p => p.type + " " + p.name).join(", ") + ")")}</div>
+    <h4>What it does</h4>${descHtml(mid)}
+    ${m.endpoint ? `<div class="when"><span class="verb ${m.endpoint.verb}">${m.endpoint.verb}</span> <b>${esc(m.endpoint.path)}</b><br><small>Screens, apps or other systems call this URL to run this function.</small></div>` : ""}
+    ${m.trigger ? `<div class="when">${esc(TRIG[m.trigger.kind] || m.trigger.kind)}: <b>${esc(m.trigger.kind === "scheduled" ? cronText(m.trigger) : m.trigger.detail)}</b>${m.trigger.kind === "scheduled" ? `<br><small>${esc(m.trigger.detail)}</small>` : ""}</div>` : ""}
+    ${m.outbound ? `<div class="when">Calls the outside API <b>${esc(m.outbound.verb + " " + m.outbound.path)}</b> on ${esc(c.feign || "")}</div>` : ""}
+    ${impl.length ? `<div class="explain">This is only a declaration (interface). The real code is in ${impl.map(x => `<a data-href="${esc(mHref(x))}">${esc(mName(x, true))}</a>`).join(", ")}.</div>` : ""}
+    ${anns.length ? `<h4>Special behaviour</h4><ul class="links">${anns.map(a => `<li><b>@${esc(a)}</b> — ${esc(ANN[a])}${m.annArgs && m.annArgs[a] ? ` <small>(${esc(trunc(m.annArgs[a], 80))})</small>` : ""}</li>`).join("")}</ul>` : ""}
+    <div class="btns"><button class="primary" data-href="#/t/${enc(mid)}">▶ Trace the full flow from here</button></div>
+    <h4>Who calls it (${cl.length})</h4>${cl.length ? `<ul class="links">${cl.map(x => linkM(x)).join("")}</ul>` : `<div class="explain">${m.endpoint ? "Called from outside through its API URL." : m.trigger ? "Started automatically (see above)." : "No callers found in the scanned code. It may be called by Spring itself, by reflection, or it may be unused."}</div>`}
+    <h4>What it calls, in order (${m.calls.filter(x => !noise(x.to)).length + (m.ext || []).length})</h4>
+    ${m.calls.length || (m.ext || []).length ? `<ul class="links">${m.calls.filter(x => !noise(x.to)).map(x => linkM(x.to, (x.remote ? "over the network → other service · " : "") + "line " + x.line)).join("")}${(m.ext || []).map(e => `<li>⇢ ${esc(extText(e))} <small>· line ${e.line}</small></li>`).join("")}</ul>` : `<div class="explain">Doesn't call other project code.</div>`}
+    ${code ? `<details><summary>Show the code</summary><pre class="code">${code}</pre></details>` : ""}
+    <h4>For developers</h4><div class="tech">${esc(c.file)}:${m.line}</div>
+    <div class="btns"><button data-open="vscode://file/${esc(abs)}:${m.line}">Open in VS Code</button><button data-open="idea://open?file=${enc(abs)}&line=${m.line}">Open in IntelliJ</button></div>`;
+}
+function renderClass(cid, mid) {
+  const c = C[cid]; if (!c) return renderHome();
+  const all = c.methods.filter(x => M[x]);
+  const main = all.filter(x => !trivial(M[x])), small = all.filter(x => trivial(M[x]));
+  if (!mid || !M[mid]) mid = main.find(x => M[x].endpoint || M[x].trigger) || main.find(x => !M[x].mods.includes("private")) || main[0] || all[0];
+  const L = LAY(c.layer);
+  const deps = c.fields.filter(f => f.ref && C[f.ref]);
+  const head = `<div class="mhead" style="border-left:5px solid ${L.color}"><div style="font-size:10px;font-weight:700;color:${L.color};text-transform:uppercase">${esc(L.label)}</div><b>${esc(c.name)}</b>
+    <div style="margin-top:4px">${esc(trunc(desc(cid).t, 260))}</div>
+    ${c.implementedBy && c.implementedBy.length ? `<div style="margin-top:6px">Implemented by: ${c.implementedBy.map(i => `<a data-href="${esc(clsHref(i))}">${esc(C[i] ? C[i].name : i)}</a>`).join(", ")}</div>` : ""}
+    ${c.implements && c.implements.length ? `<div style="margin-top:6px">Implements: ${c.implements.map(i => C[i] ? `<a data-href="${esc(clsHref(i))}">${esc(C[i].name)}</a>` : esc(i)).join(", ")}</div>` : ""}
+    ${deps.length ? `<div style="margin-top:6px;color:var(--muted)">Uses: ${deps.map(f => `<a data-href="${esc(clsHref(f.ref))}">${esc(C[f.ref].name)}</a>`).join(", ")}</div>` : ""}</div>`;
+  if (!mid) {
+    setPage({canvas: col("Class", "", head, "wide") + `<div class="empty">No functions in this class.</div>`, panel: classPanel(cid), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(c.module), href: "#/m/" + enc(c.module)}, {t: c.name}]), nav: "home"});
+    return;
+  }
+  const m = M[mid];
+  const callerIds = uniq((callers[mid] || []).map(x => x.from));
+  const calleeIds = realCalls(m);
+  const hiddenN = uniq(m.calls.map(x => x.to)).length - calleeIds.length;
+  const d2 = [], d2set = new Set(), edges = [];
+  calleeIds.forEach(t => (M[t].calls || []).forEach(x => { if (!M[x.to] || noise(x.to)) return; edges.push({a: K(t, "c"), b: K(x.to, "d")}); if (!d2set.has(x.to)) { d2set.add(x.to); d2.push(x.to); } }));
+  const selK = K(mid, "b");
+  callerIds.forEach(x => edges.push({a: K(x, "a"), b: selK}));
+  calleeIds.forEach(x => edges.push({a: selK, b: K(x, "c")}));
+  (m.ext || []).forEach((e, i) => edges.push({a: selK, b: K(mid + "#x" + i, "c")}));
+  const extCards = (m.ext || []).map((e, i) => `<div class="card" style="--c:#db2777" data-node="${K(mid + "#x" + i, "c")}"><div class="lbl">Outside system</div><div class="t">${esc(EXTK[e.kind] || "Outside call")}</div><div class="d">${esc(e.target || "")}</div><div class="meta">${esc(e.type + "." + e.call)} · line ${e.line}</div></div>`).join("");
+  const methodsCol = head + main.map(x => mcard(x, "b", {sel: x === mid})).join("") +
+    (small.length ? `<details style="font-size:12px"><summary style="font-size:12px;margin:0">+ ${small.length} simple getters/setters/constructors</summary>${small.map(x => mcard(x, "b", {sel: x === mid})).join("")}</details>` : "");
+  const canvas =
+    col("Who calls it", callerIds.length ? "" : (m.endpoint ? "Called through its API URL" : m.trigger ? "Started automatically" : "No callers found"), callerIds.map(x => mcard(x, "a", {showCls: true})).join("") || " ") +
+    col("Functions in this class", "Click one to follow it", methodsCol, "wide") +
+    col("What " + mName(mid) + " calls", "In the order they appear in the code" + (hiddenN ? ` · ${hiddenN} simple getters/setters hidden` : ""), calleeIds.map(x => mcard(x, "c", {showCls: true, remote: isRemote(m, x)})).join("") + extCards) +
+    col("…which then call", "", d2.slice(0, 40).map(x => mcard(x, "d", {showCls: true})).join("") + (d2.length > 40 ? `<div class="more">+ ${d2.length - 40} more — use “Trace the full flow”</div>` : ""));
+  S.selKey = null; S.fixedSel = [selK];
+  setPage({canvas, panel: methodPanel(mid), edges, nav: "home",
+    crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(c.module), href: "#/m/" + enc(c.module)}, {t: c.name, href: clsHref(cid)}, {t: mName(mid)}]),
+    after: () => { const el = document.querySelector(`#canvas [data-node="${selK}"]`); if (el && S.pulse) { el.scrollIntoView({block: "center", inline: "center", behavior: "smooth"}); el.classList.add("pulse"); S.pulse = false; } }});
+}
+
+/* ---------------- TRACE ---------------- */
+let traceAuto = 3, traceCount = 0;
+function renderTrace(mid) {
+  const m = M[mid]; if (!m) return renderHome();
+  S.selKey = null; S.fixedSel = null; traceCount = 0;
+  const c = C[m.cls];
+  const canvas = `<div class="pg"><h2>Flow of ${esc(mName(mid, true))}</h2>
+    <div class="sub">Everything this function sets in motion, step by step, top to bottom in code order. Click ▸ to open a step, click a name to see it on the map. ${m.endpoint ? `Starts when someone calls <span class="verb ${m.endpoint.verb}">${m.endpoint.verb}</span> <b>${esc(m.endpoint.path)}</b>.` : ""}</div>
+    <div class="btns" style="margin-bottom:14px"><button data-tx="2">Show 2 levels</button><button data-tx="4">4 levels</button><button data-tx="8">Expand everything</button><button data-href="${esc(mHref(mid))}">Back to the map</button></div>
+    <ul class="tree root" id="tree"></ul></div>`;
+  setPage({canvas, page: true, panel: methodPanel(mid), nav: "home",
+    crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(c.module), href: "#/m/" + enc(c.module)}, {t: c.name, href: clsHref(c.id)}, {t: "Flow of " + mName(mid)}]),
+    after: () => addNode($("tree"), mid, 0, new Set())});
+}
+function addNode(ul, id, depth, path) {
+  const m = M[id]; if (!m) return;
+  if (++traceCount > 4000) return;
+  const c = C[m.cls], L = LAY(c.layer);
+  const kids = realCalls(m); const ext = m.ext || [];
+  const rec = path.has(id); const has = !rec && (kids.length + ext.length > 0);
+  const li = document.createElement("li");
+  const tag = m.endpoint ? `<span class="verb ${m.endpoint.verb}">${m.endpoint.verb}</span>` : m.trigger ? `<span class="trig">${esc(TRIG[m.trigger.kind] || "")}</span>` : "";
+  li.innerHTML = `<div class="tn ${rec ? "rec" : ""} ${chgClass(id) ? "" : ""}" style="--c:${L.color}"><button class="tg">${has ? "▸" : "·"}</button>
+    <div><span class="nm"><a data-href="${esc(mHref(id))}">${esc(mName(id, true))}</a></span> <small style="color:var(--muted)">${esc(L.short)}</small> ${tag}${chM.has(id) || newM.has(id) ? ' <span class="trig" style="background:#ffedd5;color:#9a3412">changed</span>' : ""}
+    <div class="td">${rec ? "↺ Calls back into a step shown above (recursion)." : esc(desc(id).t)}</div></div></div>`;
+  ul.appendChild(li);
+  if (!has) return;
+  const btn = li.querySelector(".tg"); let sub = null;
+  const open = () => {
+    if (!sub) { sub = document.createElement("ul"); sub.className = "tree"; const np = new Set(path); np.add(id);
+      kids.forEach(k => addNode(sub, k, depth + 1, np));
+      ext.forEach(e => sub.insertAdjacentHTML("beforeend", `<li><div class="tn ext">⇢ ${esc(extText(e))}</div></li>`));
+      li.appendChild(sub); }
+    sub.style.display = ""; btn.textContent = "▾";
+  };
+  btn.onclick = () => { if (sub && sub.style.display !== "none") { sub.style.display = "none"; btn.textContent = "▸"; } else open(); };
+  if (depth < traceAuto - 1) open();
+}
+
+/* ---------------- ENDPOINTS / JOBS ---------------- */
+function renderEndpoints(filter) {
+  S.selKey = null; S.fixedSel = null;
+  const f = (filter || "").toLowerCase();
+  const eps = Object.values(M).filter(m => m.endpoint && (!f || (m.endpoint.path + " " + m.endpoint.verb + " " + C[m.cls].name + " " + desc(m.id).t).toLowerCase().includes(f)));
+  const byMod = {}; eps.forEach(m => (byMod[C[m.cls].module] || (byMod[C[m.cls].module] = [])).push(m));
+  const trg = Object.values(M).filter(m => m.trigger);
+  const outb = Object.values(M).filter(m => (m.ext || []).length || m.outbound);
+  const row = m => `<tr><td style="white-space:nowrap"><span class="verb ${m.endpoint.verb}">${m.endpoint.verb}</span></td><td><b class="path" style="font-size:12.5px">${esc(m.endpoint.path)}</b></td><td>${esc(desc(m.id).t)}</td><td><a data-href="${esc(mHref(m.id))}">${esc(mName(m.id, true))}</a></td><td><a data-href="#/t/${enc(m.id)}">▶ trace</a></td></tr>`;
+  const canvas = `<div class="pg"><h2>APIs, jobs and outside connections</h2><div class="sub">Every way work enters this application, and every place it talks to the outside world. “Trace” shows the whole chain of functions behind it.</div>
+    <input type="search" id="epf" placeholder="Filter APIs…" value="${esc(filter || "")}" style="width:320px;margin-bottom:6px">
+    ${Object.keys(byMod).sort().map(mid => `<div class="sect">${esc(modName(mid))}</div><table class="t"><tr><th></th><th>URL</th><th>What it does</th><th>Code</th><th></th></tr>${byMod[mid].sort((a, b) => a.endpoint.path.localeCompare(b.endpoint.path)).map(row).join("")}</table>`).join("") || `<div class="empty">No APIs match.</div>`}
+    <div class="sect">Runs automatically (timers & message listeners)</div>
+    ${trg.length ? `<table class="t"><tr><th>When</th><th>What it does</th><th>Code</th><th></th></tr>${trg.map(m => `<tr><td>${esc(TRIG[m.trigger.kind] || m.trigger.kind)}<br><small>${esc(m.trigger.kind === "scheduled" ? cronText(m.trigger) : m.trigger.detail)}</small></td><td>${esc(desc(m.id).t)}</td><td><a data-href="${esc(mHref(m.id))}">${esc(mName(m.id, true))}</a></td><td><a data-href="#/t/${enc(m.id)}">▶ trace</a></td></tr>`).join("")}</table>` : `<div class="empty">None found.</div>`}
+    <div class="sect">Talks to outside systems</div>
+    ${outb.length ? `<table class="t"><tr><th>What</th><th>Target</th><th>Code</th></tr>${outb.flatMap(m => (m.ext || []).map(e => `<tr><td>${esc(EXTK[e.kind] || e.kind)}</td><td class="path">${esc(e.target || e.type + "." + e.call)}</td><td><a data-href="${esc(mHref(m.id))}">${esc(mName(m.id, true))}</a></td></tr>`)).join("")}</table>` : `<div class="empty">None found.</div>`}</div>`;
+  setPage({canvas, page: true, panel: homePanel(), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: "APIs & jobs"}]), nav: "endpoints",
+    after: () => { const i = $("epf"); if (i) { i.oninput = () => { const v = i.value; renderEndpoints(v); setTimeout(() => { const j = $("epf"); j.focus(); j.setSelectionRange(v.length, v.length); }); }; } }});
+}
+
+/* ---------------- FLOWS ---------------- */
+function renderFlows() {
+  S.selKey = null; S.fixedSel = null;
+  const fl = D.flows || [];
+  const canvas = `<div class="pg"><h2>Business flows</h2><div class="sub">Guided walkthroughs of the most important journeys. Each step jumps to the real function on the map.</div>
+    ${fl.length ? fl.map(f => `<div class="fcard"><div class="x"><b>${esc(f.title)}</b>${f.outdated ? ' <span class="chip warn">code changed: some steps removed</span>' : ""}<div style="color:var(--muted);font-size:13px">${esc(f.summary || "")} ${f.steps.length} steps</div></div><button class="primary" data-flow="${esc(f.id)}">▶ Start</button></div>`).join("") : `<div class="empty">No guided flows yet. Ask Claude to “add flows to the code map”. Meanwhile every API can be traced from the <a data-href="#/endpoints">APIs &amp; jobs</a> page.</div>`}</div>`;
+  setPage({canvas, page: true, panel: homePanel(), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: "Flows"}]), nav: "flows"});
+}
+const FB = {flow: null, step: 0};
+function startFlow(id) { FB.flow = (D.flows || []).find(f => f.id === id); if (!FB.flow) return; FB.step = 0; $("flowBar").style.display = "flex"; showStep(); }
+function showStep() {
+  const f = FB.flow, st = f.steps[FB.step];
+  $("flowStep").textContent = `${f.title} · step ${FB.step + 1} of ${f.steps.length}`;
+  $("flowText").textContent = st.text;
+  $("fPrev").disabled = FB.step === 0;
+  $("fNext").textContent = FB.step === f.steps.length - 1 ? "Finish" : "Next ▶";
+  S.pulse = true; location.hash = mHref(st.m);
+}
+$("fNext").onclick = () => { if (FB.step < FB.flow.steps.length - 1) { FB.step++; showStep(); } else stopFlow(); };
+$("fPrev").onclick = () => { if (FB.step > 0) { FB.step--; showStep(); } };
+$("fClose").onclick = stopFlow;
+function stopFlow() { FB.flow = null; $("flowBar").style.display = "none"; }
+
+/* ---------------- CHANGES ---------------- */
+function renderChanges() {
+  S.selKey = null; S.fixedSel = null;
+  const list = (ids) => ids.length ? `<ul class="links">${ids.map(x => linkM(x)).join("")}</ul>` : `<div class="more">None</div>`;
+  const canvas = `<div class="pg"><h2>What changed</h2>
+    <div class="sub">${CH.first ? "This is the first scan, so there is nothing to compare yet. Next time the skill runs, new, changed and removed code will be listed here." : `Compared with the scan of <b>${esc(CH.since || "?")}</b> (this scan: ${esc(CH.at || META.scannedAt)}).${CH.lastCheck ? ` Last checked ${esc(CH.lastCheck)}: no further changes.` : ""}`}</div>
+    <div class="sect">New classes (${(CH.addedClasses || []).length})</div>${(CH.addedClasses || []).length ? `<ul class="links">${CH.addedClasses.map(linkC).join("")}</ul>` : `<div class="more">None</div>`}
+    <div class="sect">New functions (${(CH.added || []).length})</div>${list(CH.added || [])}
+    <div class="sect">Changed functions (${(CH.changed || []).length})</div>${list(CH.changed || [])}
+    <div class="sect">Removed (${(CH.removedClasses || []).length + (CH.removed || []).length})</div>
+    ${[...(CH.removedClasses || []).map(x => `<li>class ${esc(x.name)} <small>· ${esc(x.id)}</small></li>`), ...(CH.removed || []).map(x => `<li>${esc(x.cls.split(".").pop() + "." + x.name)}() <small>· removed</small></li>`)].join("") ? `<ul class="links">${[...(CH.removedClasses || []).map(x => `<li>class ${esc(x.name)} <small>· ${esc(x.id)}</small></li>`), ...(CH.removed || []).map(x => `<li>${esc(x.cls.split(".").pop() + "." + x.name)}() <small>· removed</small></li>`)].join("")}</ul>` : `<div class="more">None</div>`}</div>`;
+  setPage({canvas, page: true, panel: homePanel(), crumbs: crumbs([{t: "🏠 Whole system", href: "#/"}, {t: "What changed"}]), nav: "changes"});
+}
+
+/* ---------------- routing ---------------- */
+function route() {
+  const parts = (location.hash || "#/").slice(2).split("/").map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
+  const [v, a, b] = parts;
+  $("results").style.display = "none";
+  if (v === "m") return renderModule(a, S.modSel && S.modSel[0] === a ? S.modSel[1] : null);
+  if (v === "c") return renderClass(a, b);
+  if (v === "t") return renderTrace(a);
+  if (v === "endpoints") return renderEndpoints("");
+  if (v === "flows") return renderFlows();
+  if (v === "changes") return renderChanges();
+  return renderHome();
+}
+window.addEventListener("hashchange", route);
+
+/* ---------------- interactions ---------------- */
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-href],[data-flow],[data-open],[data-tx],.card[data-mod],.card[data-cid],.card[data-mid],#results div");
+  if (!t) { if (!e.target.closest(".searchbox")) $("results").style.display = "none"; return; }
+  if (t.dataset.href) { e.preventDefault(); S.pulse = true; if (location.hash === t.dataset.href) route(); else location.hash = t.dataset.href; return; }
+  if (t.dataset.flow) return startFlow(t.dataset.flow);
+  if (t.dataset.open) { window.location.href = t.dataset.open; return; }
+  if (t.dataset.tx) { traceAuto = +t.dataset.tx; return route(); }
+  if (t.dataset.mod) { location.hash = "#/m/" + enc(t.dataset.mod); return; }
+  if (t.dataset.mid) { S.pulse = false; location.hash = mHref(t.dataset.mid); return; }
+  if (t.dataset.cid) {
+    const cid = t.dataset.cid;
+    if (t.dataset.ghost || !location.hash.startsWith("#/m/")) { location.hash = clsHref(cid); return; }
+    const key = t.dataset.node;
+    if (S.selKey === key) { location.hash = clsHref(cid); return; } // second click opens
+    S.selKey = key; S.modSel = [C[cid].module, cid];
+    $("panel").innerHTML = classPanel(cid);
+    $("crumbs").innerHTML = crumbs([{t: "🏠 Whole system", href: "#/"}, {t: modName(C[cid].module), href: "#/m/" + enc(C[cid].module)}, {t: C[cid].name}]);
+    if (S.lazy) drawEdges();
+    highlight(key);
+  }
+});
+document.addEventListener("dblclick", e => { const t = e.target.closest(".card[data-cid]"); if (t) location.hash = clsHref(t.dataset.cid); });
+$("canvas").addEventListener("mouseover", e => { const t = e.target.closest(".card[data-mod]"); if (t && !S.selKey) highlight(t.dataset.node); });
+$("canvas").addEventListener("mouseout", e => { const t = e.target.closest(".card[data-mod]"); if (t && !S.selKey) highlight(null); });
+window.addEventListener("resize", () => { drawEdges(); highlight(S.selKey); });
+
+/* ---------------- search ---------------- */
+const IDX = [];
+D.modules.forEach(m => IDX.push({k: (m.name + " " + desc("module:" + m.id).t).toLowerCase(), n: m.name.toLowerCase(), label: m.name, sub: "Module", href: "#/m/" + enc(m.id), w: 3}));
+Object.values(C).forEach(c => IDX.push({k: (c.name + " " + c.id + " " + desc(c.id).t).toLowerCase(), n: c.name.toLowerCase(), label: c.name, sub: LAY(c.layer).short + " · " + trunc(desc(c.id).t, 90), href: clsHref(c.id), w: 2}));
+Object.values(M).forEach(m => { if (m.builtin || trivial(m)) return; const ep = m.endpoint ? m.endpoint.verb + " " + m.endpoint.path + " " : "";
+  IDX.push({k: (ep + C[m.cls].name + "." + m.name + " " + desc(m.id).t).toLowerCase(), n: m.name.toLowerCase(), label: (ep ? ep + " → " : "") + mName(m.id, true), sub: trunc(desc(m.id).t, 100), href: mHref(m.id), w: ep ? 2 : 1}); });
+let act = -1;
+$("q").addEventListener("input", () => {
+  const s = $("q").value.trim().toLowerCase(), r = $("results");
+  if (!s) { r.style.display = "none"; return; }
+  const terms = s.split(/\s+/);
+  const hits = IDX.filter(x => terms.every(t => x.k.includes(t))).map(x => ({x, sc: (x.n.startsWith(terms[0]) ? 10 : x.n.includes(terms[0]) ? 5 : 0) + x.w})).sort((a, b) => b.sc - a.sc).slice(0, 50);
+  r.innerHTML = hits.length ? hits.map(h => `<div data-href="${esc(h.x.href)}"><b>${esc(h.x.label)}</b><small>${esc(h.x.sub)}</small></div>`).join("") : `<div><small>No matches</small></div>`;
+  r.style.display = "block"; act = -1;
+});
+$("q").addEventListener("keydown", e => {
+  const items = [...$("results").querySelectorAll("div[data-href]")]; if (!items.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); act = (act + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; items.forEach((d, i) => d.classList.toggle("act", i === act)); items[act].scrollIntoView({block: "nearest"}); }
+  if (e.key === "Enter") { const d = items[Math.max(act, 0)]; location.hash = d.dataset.href; $("q").blur(); }
+});
+document.addEventListener("keydown", e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("q").focus(); } if (e.key === "Escape") $("results").style.display = "none"; });
+
+/* ---------------- header + glossary ---------------- */
+document.title = (META.title || META.project) + " · Code Map";
+$("appName").textContent = META.title || META.project;
+$("stack").innerHTML = [META.springBoot && "Spring Boot " + META.springBoot, META.java && "Java " + META.java, META.buildTool, META.groups && META.groups.length ? META.groups.length + " build modules" : ""].filter(Boolean).map(s => `<span class="chip">${esc(s)}</span>`).join("") +
+  (META.namespace === "javax" ? `<span class="chip warn" title="Old-style imports. Spring Boot 3 uses jakarta.* instead">uses javax.* (Boot 2 style)</span>` : META.namespace === "jakarta" ? `<span class="chip">uses jakarta.*</span>` : "");
+$("gloss").innerHTML = `<h3 style="margin-top:0">Plain-English glossary</h3><dl>${Object.entries(LAYERS).filter(([k]) => k !== "external").map(([, L]) => `<dt><span style="color:${L.color}">■</span> ${esc(L.label)}</dt><dd>${esc(L.explain)}</dd>`).join("")}
+  <dt>Module</dt><dd>A group of classes that look after one area of the business.</dd>
+  <dt>Function / method</dt><dd>One named piece of code that does one job. Functions call other functions; following those calls shows the flow.</dd>
+  <dt>API endpoint</dt><dd>A URL other systems call. GET = read, POST = create/act, PUT/PATCH = change, DELETE = remove.</dd>
+  <dt>Injected / “uses”</dt><dd>Spring hands a class the other classes it needs (dependency injection), so you rarely see “new”.</dd>
+  ${Object.entries(ANN).slice(0, 10).map(([k, v]) => `<dt>@${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+  <button class="primary" onclick="document.getElementById('gloss').close()">Got it</button>`;
+$("glossBtn").onclick = () => $("gloss").showModal();
+
+route();
+</script>
+</body>
+</html>

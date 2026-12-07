@@ -1,0 +1,334 @@
+{
+"app": {
+"hash": "d0cafc30542d4d1b",
+"text": "An online shop backend. Customers sign up and place orders; the system reserves stock, takes payment through Razorpay, emails confirmations via Kafka events, and runs background jobs for unpaid orders, warehouse sync and nightly payment checks."
+},
+"com.acme.shop.common.GlobalExceptionHandler": {
+"hash": "50d3258483400489",
+"text": "Turns errors into clean HTTP responses; for example, invalid input becomes a 400 Bad Request with the error message."
+},
+"com.acme.shop.common.GlobalExceptionHandler#badRequest(IllegalArgumentException)": {
+"hash": "f9d1b52697255ad6",
+"text": "Turns an 'invalid input' error into a 400 Bad Request response with the message."
+},
+"com.acme.shop.config.SecurityConfig": {
+"hash": "89553b13d4b54718",
+"text": "Security setup: every API needs a logged-in user, except the payment webhook which the payment company calls."
+},
+"com.acme.shop.customer.Customer": {
+"hash": "5b7fd401a6bf57cd",
+"text": "Database table for a customer: name, email and saved payment token."
+},
+"com.acme.shop.customer.CustomerController": {
+"hash": "af7a0985d0fc46bc",
+"text": "Entry point for customer accounts: the sign-up screen calls it to create a new customer."
+},
+"com.acme.shop.customer.CustomerController#get(Long)": {
+"hash": "8639ccebfc3b7ff7",
+"text": "Returns a customer's profile by id (GET /api/customers/{id})."
+},
+"com.acme.shop.customer.CustomerController#signup(SignupRequest)": {
+"hash": "1c04a25700ddadbb",
+"text": "Signs up a new customer (POST /api/customers) and returns the created account."
+},
+"com.acme.shop.customer.CustomerRepository": {
+"hash": "1dfcc87ddb640b8c",
+"text": "Database access for customers (CUSTOMER table), including checking if an email is already registered."
+},
+"com.acme.shop.customer.CustomerService": {
+"hash": "97a19cd76b62870a",
+"text": "Business logic for customers: loads a customer and registers new ones, refusing duplicate emails."
+},
+"com.acme.shop.customer.CustomerService#getCustomer(Long)": {
+"hash": "ef2367061335ea06",
+"text": "Loads a customer by id from the database; fails with 'customer not found' if it doesn't exist."
+},
+"com.acme.shop.customer.CustomerService#register(SignupRequest)": {
+"hash": "36d60eea5f5cdaf3",
+"text": "Creates a new customer account, but refuses if the email is already used."
+},
+"com.acme.shop.inventory.InventoryController": {
+"hash": "6a0515193f835a86",
+"text": "Entry point for stock: the app asks how many of a product are left, and warehouse staff correct stock counts here."
+},
+"com.acme.shop.inventory.InventoryController#available(String)": {
+"hash": "2cb75517165014f9",
+"text": "Tells the app how many units of a product are in stock (GET /api/inventory/{sku})."
+},
+"com.acme.shop.inventory.InventoryController#correct(String,int)": {
+"hash": "3c4a0498c34ea8e9",
+"text": "Lets warehouse staff set the correct stock count for a product (PUT /api/inventory/{sku})."
+},
+"com.acme.shop.inventory.InventoryService": {
+"hash": "5ab62963a39f1591",
+"text": "Keeps stock numbers correct: reserves items when ordered, gives them back on cancel, and applies warehouse corrections."
+},
+"com.acme.shop.inventory.InventoryService#applyWarehouseCount(String,int)": {
+"hash": "801700881c9953a0",
+"text": "Sets the stock of a product to the given count, creating the stock record if it is new."
+},
+"com.acme.shop.inventory.InventoryService#available(String)": {
+"hash": "9bd4a0f35a0f02f8",
+"text": "Returns how many units of a product are available (0 if unknown)."
+},
+"com.acme.shop.inventory.InventoryService#release(List)": {
+"hash": "6c5c67e159369755",
+"text": "Gives reserved items back to stock, e.g. when an order is cancelled or payment fails."
+},
+"com.acme.shop.inventory.InventoryService#reserve(List)": {
+"hash": "f02850c79edb8cf6",
+"text": "Takes the ordered items out of available stock; fails with 'out of stock' if there isn't enough. All-or-nothing (transaction)."
+},
+"com.acme.shop.inventory.Stock": {
+"hash": "8cd62247e9ed6db1",
+"text": "Database table holding how many units of each product (SKU) are available."
+},
+"com.acme.shop.inventory.StockRepository": {
+"hash": "50ab9b16f4b453a7",
+"text": "Database access for stock levels, looked up by product code (SKU)."
+},
+"com.acme.shop.inventory.WarehouseClient": {
+"hash": "25c60ac446687439",
+"text": "Connector (Feign) to the warehouse system's API, used to fetch current stock for every product."
+},
+"com.acme.shop.inventory.WarehouseClient#allStock()": {
+"hash": "3cc32733bb9977f3",
+"text": "Calls the warehouse system (GET /stock) and returns the stock count of every product."
+},
+"com.acme.shop.inventory.WarehouseSyncJob": {
+"hash": "b57527a502b358c5",
+"text": "Background job that runs every hour and copies the real shelf counts from the warehouse system into our stock table."
+},
+"com.acme.shop.inventory.WarehouseSyncJob#sync()": {
+"hash": "61c6b74ab982ae1d",
+"text": "Every hour: fetches all stock counts from the warehouse and overwrites our numbers with them."
+},
+"com.acme.shop.notification.NotificationService": {
+"hash": "e676b4e9fb883d95",
+"text": "Writes and sends emails to customers about their orders (confirmation and cancellation)."
+},
+"com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)": {
+"hash": "e52444d5296cd881",
+"text": "Looks up the customer's email and sends an 'order cancelled' email."
+},
+"com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)": {
+"hash": "799f0adf62a28503",
+"text": "Looks up the customer's email and sends an 'order confirmed' email."
+},
+"com.acme.shop.notification.OrderEventListener": {
+"hash": "120ab637fe3f2714",
+"text": "Listens to the 'order-events' Kafka channel and triggers the right customer email when an order is placed or cancelled."
+},
+"com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)": {
+"hash": "6269900b15b1014b",
+"text": "Receives each order message from Kafka and sends a confirmation email for PLACED or a cancellation email for CANCELLED."
+},
+"com.acme.shop.order.Order": {
+"hash": "dd26164dc36fcf9b",
+"text": "Database table for an order: who placed it, its status, payment id, items and creation time."
+},
+"com.acme.shop.order.OrderController": {
+"hash": "33a8812ec0736118",
+"text": "Entry point for orders: the website and app call it to place, view and cancel orders. It passes each request on to the order service."
+},
+"com.acme.shop.order.OrderController#cancel(Long)": {
+"hash": "5554a6191e1e68ad",
+"text": "Customer cancels their order (PUT /api/orders/{id}/cancel). Only users with the CUSTOMER role may call it."
+},
+"com.acme.shop.order.OrderController#getOrder(Long)": {
+"hash": "5826567da333f4bf",
+"text": "Returns the details and status of one order (GET /api/orders/{id})."
+},
+"com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)": {
+"hash": "959b52edd079120c",
+"text": "Places a new order (POST /api/orders): checks the input, hands it to the order service and returns the created order."
+},
+"com.acme.shop.order.OrderEvent": {
+"hash": "1b6e8df7f2a494c8",
+"text": "The message posted to Kafka about an order: event type (PLACED/CANCELLED), order id and customer id."
+},
+"com.acme.shop.order.OrderEventPublisher": {
+"hash": "7f7d6826e790583c",
+"text": "Posts 'order placed' and 'order cancelled' messages to the 'order-events' Kafka channel so other modules can react."
+},
+"com.acme.shop.order.OrderEventPublisher#orderCancelled(Order,String)": {
+"hash": "6f4fd90ad27c3adb",
+"text": "Posts an 'order cancelled' message to the 'order-events' Kafka channel."
+},
+"com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)": {
+"hash": "5262856f56e0b658",
+"text": "Posts an 'order placed' message to the 'order-events' Kafka channel."
+},
+"com.acme.shop.order.OrderRepository": {
+"hash": "1a79e2bf56ec046e",
+"text": "Database access for orders, including finding old unpaid orders and a customer's order history."
+},
+"com.acme.shop.order.OrderResponse": {
+"hash": "5059a912d7e6a2b8",
+"text": "What the API sends back about an order: its id and status."
+},
+"com.acme.shop.order.OrderService": {
+"hash": "20c7a896d4f1e734",
+"text": "The contract (interface) for order operations. The real work is done in OrderServiceImpl."
+},
+"com.acme.shop.order.OrderServiceImpl": {
+"hash": "5ed1c6f511ae57af",
+"text": "The heart of ordering: validates the order, reserves stock, takes payment, saves the order and announces it. Also handles cancellations and unpaid-order cleanup."
+},
+"com.acme.shop.order.OrderServiceImpl#calculateTotal(PlaceOrderRequest)": {
+"hash": "85c8c672ecae81e1",
+"text": "Adds up price x quantity for every item to get the order total."
+},
+"com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)": {
+"hash": "15b97492e768082a",
+"text": "Cancels an order: refunds it if already paid, returns the items to stock, marks it CANCELLED, saves it and announces the cancellation."
+},
+"com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()": {
+"hash": "1fbd7f5af5bddd66",
+"text": "Finds orders still waiting for payment after 30 minutes and cancels each one. Returns how many were cancelled."
+},
+"com.acme.shop.order.OrderServiceImpl#getOrder(Long)": {
+"hash": "7439d8c2ad080cae",
+"text": "Loads an order by id; fails with 'order not found' if it doesn't exist."
+},
+"com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)": {
+"hash": "f1ef11bc28584466",
+"text": "Runs the full ordering process: validate, load customer, reserve stock, charge payment (giving stock back if payment fails), save the order and announce it. All in one transaction."
+},
+"com.acme.shop.order.OrderServiceImpl#toEntity(PlaceOrderRequest,Customer)": {
+"hash": "2ce40f9374c157fb",
+"text": "Builds the Order database record from the incoming request and the customer."
+},
+"com.acme.shop.order.OrderStatus": {
+"hash": "cb11f804bd4f296f",
+"text": "The possible states of an order: waiting for payment, paid, or cancelled."
+},
+"com.acme.shop.order.OrderTimeoutJob": {
+"hash": "792e377a765b1a49",
+"text": "Background job that runs every 15 minutes and cancels orders that were not paid in time."
+},
+"com.acme.shop.order.OrderTimeoutJob#cancelUnpaid()": {
+"hash": "c1aff08c94c38135",
+"text": "Every 15 minutes: asks the order service to cancel unpaid orders and logs how many were cancelled."
+},
+"com.acme.shop.order.OrderValidator": {
+"hash": "4855028dbb2f7f3f",
+"text": "Checks an order makes sense before processing: the cart is not empty and each quantity is between 1 and 50."
+},
+"com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)": {
+"hash": "e1b26ea95633ca2a",
+"text": "Rejects the order if the cart is empty or any quantity is outside 1-50."
+},
+"com.acme.shop.order.PaymentFailedException": {
+"hash": "73efa646b0fbb300",
+"text": "Error raised when the customer's payment is declined while placing an order."
+},
+"com.acme.shop.order.PlaceOrderRequest": {
+"hash": "f75eac7558fe5a0e",
+"text": "The data the app sends to place an order: the customer id and the list of items."
+},
+"com.acme.shop.payment.FraudCheckService": {
+"hash": "dfe571b305bc9b89",
+"text": "Watches payments for possible fraud; currently flags any single payment above 1,00,000."
+},
+"com.acme.shop.payment.FraudCheckService#record(Long,BigDecimal)": {
+"hash": "ff255396bd75ac44",
+"text": "Checks a payment amount and flags the customer if it is above 1,00,000."
+},
+"com.acme.shop.payment.Payment": {
+"hash": "66f7407341f01204",
+"text": "Database table for a payment attempt: customer, amount, payment-company id, status and whether it was refunded."
+},
+"com.acme.shop.payment.PaymentController": {
+"hash": "022711f58ff25b86",
+"text": "Entry point for payments: the payment company reports payment results here (webhook), and admins can refund a payment."
+},
+"com.acme.shop.payment.PaymentController#refund(String)": {
+"hash": "e62bedd89e4bcfc6",
+"text": "Admin-only: refunds a payment (POST /api/payments/{paymentId}/refund)."
+},
+"com.acme.shop.payment.PaymentController#webhook(WebhookPayload)": {
+"hash": "5206cc800f52f57c",
+"text": "Called by the payment company to tell us a payment's final status (POST /api/payments/webhook)."
+},
+"com.acme.shop.payment.PaymentGatewayClient": {
+"hash": "7a5a8e4ba09cb778",
+"text": "Connector to the outside payment company (Razorpay): charges, refunds and downloads daily reports over HTTP."
+},
+"com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)": {
+"hash": "7411d6caf12cc7b4",
+"text": "Sends a charge request to Razorpay over HTTP and returns whether it succeeded."
+},
+"com.acme.shop.payment.PaymentGatewayClient#dailyReport(LocalDate)": {
+"hash": "3a0cb92a98ed71e0",
+"text": "Downloads the list of transactions for a given day from Razorpay."
+},
+"com.acme.shop.payment.PaymentGatewayClient#refund(String)": {
+"hash": "d876ba1e45ae221a",
+"text": "Sends a refund request for a payment to Razorpay."
+},
+"com.acme.shop.payment.PaymentRepository": {
+"hash": "fe7d6d410132b902",
+"text": "Database access for payment records, looked up by the payment company's transaction id."
+},
+"com.acme.shop.payment.PaymentResult": {
+"hash": "b16cd7c6ddcaa1c7",
+"text": "The answer from the payment company: success or failure, and the reason if it failed."
+},
+"com.acme.shop.payment.PaymentService": {
+"hash": "e1e0e9f9b436565b",
+"text": "Business logic for money: charges customers (and records each charge for fraud checks), refunds payments, processes payment-company updates and runs the nightly check."
+},
+"com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)": {
+"hash": "904902c6f9c867d8",
+"text": "Charges the customer through the payment company, records the attempt in the database, and passes the amount to the fraud check."
+},
+"com.acme.shop.payment.PaymentService#handleWebhook(WebhookPayload)": {
+"hash": "6be427c1cb11811b",
+"text": "Updates our payment record with the status the payment company reported."
+},
+"com.acme.shop.payment.PaymentService#reconcile(LocalDate)": {
+"hash": "08df1ae5be15a5d3",
+"text": "Downloads the payment company's report for a day and logs a warning for any payment we have no record of."
+},
+"com.acme.shop.payment.PaymentService#refund(String)": {
+"hash": "23bf829a0be06dd8",
+"text": "Asks the payment company to refund a payment and marks our record as refunded."
+},
+"com.acme.shop.payment.ReconciliationJob": {
+"hash": "0e619da135855009",
+"text": "Nightly job (2 AM) that checks yesterday's payments against the payment company's report."
+},
+"com.acme.shop.payment.ReconciliationJob#run()": {
+"hash": "40ac766a5b9f5547",
+"text": "Every night at 2 AM: starts the payment check for the previous day."
+},
+"module:common": {
+"hash": "9ca7dbaffa768b7b",
+"text": "Shared pieces used by every module, mainly turning errors into clean API responses."
+},
+"module:core": {
+"hash": "044d2491bbb932f0",
+"text": "Application start-up and security setup: decides which APIs need login."
+},
+"module:customer": {
+"hash": "c703f73c2ce5ddc6",
+"text": "Customer accounts: sign-up, profiles and the customer data other modules look up."
+},
+"module:inventory": {
+"hash": "0db505dfb38e71ab",
+"text": "Stock levels: reserves and releases items for orders and keeps in sync with the warehouse every hour."
+},
+"module:notification": {
+"hash": "a67aa516c1c23b27",
+"text": "Sends emails to customers, reacting to order messages from Kafka."
+},
+"module:order": {
+"hash": "8b4982581f4ea8c9",
+"text": "The core business: placing, viewing and cancelling orders, coordinating customers, stock, payments and notifications."
+},
+"module:payment": {
+"hash": "44709166451837ef",
+"text": "Money: charging and refunding through Razorpay, a simple fraud check on large payments, receiving payment updates, and a nightly payment check."
+}
+}
