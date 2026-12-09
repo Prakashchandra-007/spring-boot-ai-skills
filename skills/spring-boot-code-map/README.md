@@ -3,10 +3,12 @@
 Builds a clickable, offline HTML map of a Spring Boot / Java codebase: modules → classes → functions → calls → full flows, with plain-English descriptions, an API/jobs index, guided flows and "what changed" tracking.
 
 - `SKILL.md`: instructions the AI assistant follows
-- `scripts/scan.py`: parses the Java code (incremental, stdlib only, offline); the work is done by the `scripts/code_map/` package
+- `scripts/scan.py`: parses the Java code (incremental, stdlib only, offline)
 - `scripts/describe.py`: manages descriptions in batches; also `endpoints` and `trace` helpers
 - `scripts/build.py`: writes `.project-map/project-map.html`
+- `scripts/code_map/`: the package the three scripts are built on
 - `assets/viewer.html`: the page template
+- `tests/`: unit tests, golden-output tests and fixture projects
 
 See the [main README](../../README.md) for screenshots, install and usage.
 
@@ -25,6 +27,8 @@ See the [main README](../../README.md) for screenshots, install and usage.
 | 7 | `entry_points`, `cross_links`, `aspects` | API endpoints and triggers; Feign client to API and message to listener links; which methods each AOP advice wraps |
 | 8 | `changes`, `output`, `scanner` | Diff against the previous scan, write `data.json` and `history.json` |
 
+`describe.py` and `build.py` use `code_map/descriptions.py` (which items need a description, in what order, and what the writer is shown) and `code_map/page.py` (embeds the data in `assets/viewer.html`).
+
 The parser is regex-based on purpose (no dependencies, never fails on unfamiliar code). Its known limits are pinned by tests: calls chained on a call result (`find(id).orElseThrow()`) are not recorded, and only the first path of `@GetMapping({"/a", "/b"})` is used.
 
 ## Development
@@ -34,8 +38,8 @@ Everything runs with the Python standard library (3.8+); the linters are only ne
 ```bash
 cd skills/spring-boot-code-map
 python3 -m unittest discover -s tests        # unit tests + golden-output tests
-ruff check . && ruff format --check .        # lint and formatting (pip install ruff)
-mypy --strict scripts/code_map scripts/scan.py
+ruff check . && ruff format --check .        # lint and formatting (pip install ruff==0.16.9 mypy==2.3.1)
+mypy --strict scripts/code_map scripts/scan.py scripts/describe.py scripts/build.py
 ```
 
 `tests/test_golden.py` scans the demo shop and `tests/fixtures/edge-project` and compares the result with `tests/golden/*.json`. If you change the scanner's output on purpose, run `python3 tests/update_golden.py` and commit the golden diff with your change so reviewers can see exactly what moved.

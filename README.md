@@ -1,19 +1,17 @@
 # Spring Boot AI Skills
 
-**Understand a big Spring Boot codebase in minutes, and learn Spring Boot while you work.**
+Two skills for developers who join a large or old Spring Boot project: one draws a map of the code, the other teaches Spring Boot using that code.
 
-Two [Agent Skills](https://agentskills.io) for AI coding assistants (Claude Code, GitHub Copilot agent mode, and other tools that support `SKILL.md` skills):
+They are [Agent Skills](https://agentskills.io) for AI coding assistants (Claude Code, GitHub Copilot agent mode, and other tools that support `SKILL.md` skills):
 
 | Skill | What it does |
 |---|---|
-| 🗺️ **[spring-boot-code-map](skills/spring-boot-code-map)** | Scans your Java/Spring Boot project and builds **one offline, clickable HTML map**: modules → classes → every function → who calls it → what it calls → full flow, with a plain-English description on every box. Run it again and it updates only what changed and shows you what's new. |
-| 🎓 **[spring-boot-mentor](skills/spring-boot-mentor)** | A patient "senior teammate" that teaches Spring Boot **using your own project's code**: explains annotations and errors, gives short lessons and practice tasks, quizzes you, and keeps a learning log. |
-
-Built for developers who join an old enterprise project, don't know Spring Boot (yet), and still have to pick up user stories next week.
+| **[spring-boot-code-map](skills/spring-boot-code-map)** | Scans a Java/Spring Boot project and builds one offline HTML page you can click through: modules, classes, every function, who calls it, what it calls and the full flow, with a plain-English description on every box. Running it again re-parses only changed files and lists what changed. |
+| **[spring-boot-mentor](skills/spring-boot-mentor)** | Teaches Spring Boot with examples from your own project: explains annotations and errors, gives short lessons and practice tasks, quizzes you, and keeps a learning log. |
 
 ![System map](docs/screenshots/01-system-map.png)
 
-> 👉 **Try it without installing anything:** download [`examples/demo-shop-code-map.html`](examples/demo-shop-code-map.html) and open it in your browser. It's the map generated for the small demo project in [`examples/demo-shop`](examples/demo-shop).
+> **Try it without installing anything:** download [`examples/demo-shop-code-map.html`](examples/demo-shop-code-map.html) and open it in your browser. It's the map generated for the small demo project in [`examples/demo-shop`](examples/demo-shop).
 
 ---
 
@@ -217,10 +215,11 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 - Multi-module Maven/Gradle builds and several microservices in one repo
 - Apps organised by feature *or* by layer (`controller/`, `service/`…)
 
-**Tested on:** the included demo (which includes Kafka with `${...}` topics, Spring events, `@Qualifier`/`@Primary`, `@Bean`, an audit aspect and a self-invocation trap); [macrozheng/mall](https://github.com/macrozheng/mall) (750 classes, 14k functions, 7 build modules: scan ≈2 s, page opens in <1 s); [sqshq/piggymetrics](https://github.com/sqshq/piggymetrics) (9 microservices, cross-service Feign tracing); [spring-petclinic](https://github.com/spring-projects/spring-petclinic).
+**Tested on:** the included demo (Kafka with `${...}` topics, Spring events, `@Qualifier`/`@Primary`, `@Bean`, an audit aspect and a self-invocation trap) and a fixture project in [`tests/fixtures`](skills/spring-boot-code-map/tests/fixtures) built from parser edge cases, both checked by golden-output tests in CI. Also run by hand on [spring-petclinic](https://github.com/spring-projects/spring-petclinic), [sqshq/piggymetrics](https://github.com/sqshq/piggymetrics) (9 microservices, Feign calls traced across services), [elunez/eladmin](https://github.com/elunez/eladmin), [jhipster-sample-app](https://github.com/jhipster/jhipster-sample-app), [macrozheng/mall](https://github.com/macrozheng/mall) and [mall-swarm](https://github.com/macrozheng/mall-swarm). On mall (750 classes, 14k functions, 7 build modules) the first scan takes about 2 seconds and a re-scan with no changes under 1 second.
 
 **Limits:**
 - Java only (not Kotlin/Groovy).
+- Calls chained on the result of another call (`repo.findById(id).orElseThrow()`) are not recorded, and only the first path of `@GetMapping({"/a", "/b"})` is used.
 - It's a fast text-based parser, not a compiler. Not linked: reflection and `getBean(...)`, strategy maps or factories chosen at runtime, lambdas stored in variables, topic names built at runtime, pointcuts that only use `args`/`this`/`target`, and profile/`@ConditionalOn...` choices (unless you pass Actuator's `--beans`). Where it can't decide between implementations, it shows all of them and says so, instead of guessing silently.
 - The code shown in the page is capped at 80 lines per function (`--snippet-lines` to change, `--no-snippets` to leave code out).
 
@@ -245,7 +244,11 @@ No. Both skills are read-only for your project. Your assistant only changes code
 ## Repository layout
 ```
 skills/
-  spring-boot-code-map/   SKILL.md, scripts/ (scan, describe, build), assets/viewer.html
+  spring-boot-code-map/
+    SKILL.md              instructions the assistant follows
+    scripts/              scan.py, describe.py, build.py (command lines) and the code_map/ package
+    assets/viewer.html    the page template
+    tests/                unit tests, golden-output tests and fixture projects
   spring-boot-mentor/     SKILL.md
 examples/
   demo-shop/              small fictional Spring Boot shop to try it on
@@ -254,7 +257,7 @@ docs/screenshots/
 ```
 
 ## Contributing
-Issues and pull requests are welcome, especially parser edge cases from real codebases. Please include a small Java snippet that reproduces the problem.
+Issues and pull requests are welcome, especially parser edge cases from real codebases. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests and what a good bug report contains. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 [MIT](LICENSE) © 2026 Prakash ([@Prakashchandra-007](https://github.com/Prakashchandra-007))

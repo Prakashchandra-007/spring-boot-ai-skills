@@ -1,0 +1,34 @@
+# Changelog
+
+## Unreleased
+
+### Changed
+- `scan.py` was split from one 1,600-line file into the `scripts/code_map/` package (one module per step, typed,
+  checked with `mypy --strict` and ruff). `describe.py` and `build.py` were rewritten the same way and share
+  the description logic in `code_map/descriptions.py` and `code_map/page.py`. The output of all three scripts
+  is unchanged: scan output was compared with the previous version on the demo shop and six open-source
+  projects, `describe.py` and `build.py` output on the demo shop and three of them.
+- Re-scans are faster: on macrozheng/mall a re-scan with no changes went from 2.8 s to 0.6 s.
+
+### Fixed
+- The parse cache was saved with a different key than it was read with, so every scan re-parsed every file.
+- `@RequestMapping(path = "/x")` and `@RequestMapping(value = "/x")` on a class were ignored, and
+  `produces = ...` could be taken as the path.
+- Endpoint paths given as constants (`@GetMapping(Paths.ORDERS)`) showed as `/`.
+- Overloaded methods whose parameters have the same simple type names overwrote each other; the second now
+  gets an `@<line>` suffix in its id.
+- A scan with no changes printed the previous scan's change summary.
+- `describe.py apply --file my-answers.json` deleted that file. Only the default `.project-map/answers.json`
+  is removed now.
+
+### Added
+- Unit tests, golden-output tests on the demo shop and a fixture project of parser edge cases, and a CI
+  workflow running them on Python 3.8 and 3.13 with ruff and mypy.
+- `CONTRIBUTING.md` and this changelog.
+
+## 2026-12-07
+
+- First public version: the `spring-boot-code-map` and `spring-boot-mentor` skills, the demo shop and its map.
+- Runtime wiring in the code map: Kafka, JMS and RabbitMQ sends linked to listeners, Spring events, bean
+  selection with `@Qualifier`, `@Primary` and Actuator beans, AOP advice, and same-class calls that bypass
+  Spring's proxy.
