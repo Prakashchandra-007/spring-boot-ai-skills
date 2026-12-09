@@ -3043,6 +3043,6 @@
     "removed": 0
    }
   ],
-  "stdout": "Read 3 beans from /home/claude/spring-boot-ai-skills/skills/spring-boot-code-map/tests/fixtures/beans.json\nScanned 22 Java files (22 re-parsed), 23 classes, 64 functions, 5 API endpoints, 3 modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 15 functions.\nWrote <root>/.project-map/data.json\n"
+  "stdout": "Read 3 beans from <fixtures>/beans.json\nScanned 22 Java files (22 re-parsed), 23 classes, 64 functions, 5 API endpoints, 3 modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 15 functions.\nWrote <root>/.project-map/data.json\n"
  }
 }

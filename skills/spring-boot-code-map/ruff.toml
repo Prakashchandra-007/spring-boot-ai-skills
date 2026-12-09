@@ -1,0 +1,24 @@
+# Lint settings for the code-map scripts. Run from this folder: ruff check . && ruff format --check .
+target-version = "py38"
+line-length = 120
+# describe.py and build.py predate these rules and are not covered yet.
+extend-exclude = ["scripts/describe.py", "scripts/build.py", "tests/fixtures"]
+
+[lint]
+select = ["E", "F", "W", "B", "I", "N", "UP", "SIM", "C90", "PL", "RUF"]
+ignore = [
+    "UP006", "UP007", "UP035", "UP045",  # keep typing.List / Optional: the scripts must run on Python 3.8
+    "PLR2004",  # small literal numbers (limits, indexes) are clearer inline than as constants
+]
+
+[lint.mccabe]
+max-complexity = 12
+
+[lint.pylint]
+max-args = 7
+max-branches = 14
+max-returns = 8
+max-statements = 50
+
+[lint.per-file-ignores]
+"tests/*" = ["PLR0913"]

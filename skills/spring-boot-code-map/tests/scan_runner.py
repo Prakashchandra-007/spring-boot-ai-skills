@@ -25,6 +25,7 @@ DEMO_SHOP = REPO_DIR / "examples" / "demo-shop"
 
 TIME_PLACEHOLDER = "<time>"
 ROOT_PLACEHOLDER = "<root>"
+FIXTURES_PLACEHOLDER = "<fixtures>"
 
 
 class Scenario(NamedTuple):
@@ -60,8 +61,16 @@ SCENARIOS = [
     Scenario(
         "edge-project-options",
         EDGE_PROJECT,
-        ["--include-tests", "--no-snippets", "--group-by", "name", "--exclude", "support,billing",
-         "--beans", str(FIXTURES_DIR / "beans.json")],
+        [
+            "--include-tests",
+            "--no-snippets",
+            "--group-by",
+            "name",
+            "--exclude",
+            "support,billing",
+            "--beans",
+            str(FIXTURES_DIR / "beans.json"),
+        ],
     ),
     Scenario("edge-project-short-snippets", EDGE_PROJECT, ["--snippet-lines", "3", "--base-package", "com.edge"]),
 ]
@@ -79,15 +88,15 @@ def normalise(value: Any, root: str) -> Any:
         return out
     if isinstance(value, list):
         return [normalise(item, root) for item in value]
-    if isinstance(value, str) and root in value:
-        return value.replace(root, ROOT_PLACEHOLDER)
+    if isinstance(value, str):
+        return value.replace(root, ROOT_PLACEHOLDER).replace(str(FIXTURES_DIR), FIXTURES_PLACEHOLDER)
     return value
 
 
 def run_scan(project: Path, args: List[str], script: Path = SCAN_SCRIPT) -> subprocess.CompletedProcess:
     """Run scan.py on ``project`` and fail loudly if it does not exit cleanly."""
     result = subprocess.run(
-        [sys.executable, str(script), str(project)] + args,
+        [sys.executable, str(script), str(project), *args],
         capture_output=True,
         text=True,
         check=False,

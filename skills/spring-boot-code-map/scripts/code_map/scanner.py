@@ -1,0 +1,275 @@
+"""The scan pipeline: parse files, build the project model, resolve wiring and calls, write data.json."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import aspects, cross_links
+from .call_graph import CallGraphBuilder
+from .changes import compare_with_previous, update_history
+from .class_index import ClassIndex
+from .entry_points import EntryPointReader, feign_target
+from .java_parser import ParseOptions, parse_java_file
+from .json_files import read_json, write_json
+from .layers import assign_layers, promote_bean_classes
+from .model import ProjectClass
+from .modules import assign_modules
+from .output import builtin_method_entry, class_entry, method_entry
+from .parse_cache import ParseCache, options_cache_key
+from .project_files import build_module_of, find_java_files, is_excluded, load_spring_properties, read_build_versions
+from .records import FileRecord
+from .spring_wiring import BeanRegistry, ValueResolver, collect_effective_annotations
+
+PARSER_VERSION = 6  # shown in data.json; bump when the scan output changes meaning
+OUTPUT_FOLDER = ".project-map"
+JAVAX_EE_PACKAGES = re.compile(r"javax\.(persistence|validation|servlet|annotation|transaction|inject)")
+
+
+@dataclass
+class ScanOptions:
+    root: str
+    group_by: str = "auto"  # auto | package | name
+    base_package: Optional[str] = None
+    snippet_lines: int = 80
+    include_snippets: bool = True
+    include_tests: bool = False
+    beans_file: Optional[str] = None  # JSON from /actuator/beans
+    exclude: List[str] = field(default_factory=list)  # path parts to skip
+
+
+@dataclass
+class ParsedProject:
+    files: List[str]  # relative paths, sorted
+    classes: Dict[str, ProjectClass]
+    reparsed: int
+
+
+class ScanError(Exception):
+    """A problem with the scan's input that should stop the scan with a message."""
+
+
+def scan(options: ScanOptions) -> Dict[str, Any]:
+    """Scan the project and write data.json, cache.json and history.json. Returns the data written."""
+    root = os.path.abspath(options.root)
+    if not os.path.isdir(root):
+        raise ScanError("Not a folder: " + root)
+    output_folder = os.path.join(root, OUTPUT_FOLDER)
+    os.makedirs(output_folder, exist_ok=True)
+
+    project = parse_project(
+        root,
+        options,
+        ParseCache(
+            os.path.join(output_folder, "cache.json"),
+            options_cache_key(options.include_snippets, options.snippet_lines),
+        ),
+    )
+    index = ClassIndex(project.classes)
+    index.link_supertypes()
+    assign_layers(index)
+    module_info = assign_modules(list(project.classes.values()), options.group_by, options.base_package)
+    build_modules: List[str] = module_info["build_modules"]  # type: ignore[assignment]
+    properties = load_spring_properties(root, build_modules)
+    values = ValueResolver(index, properties)
+    beans = _wire_beans(index, options.beans_file)
+    promote_bean_classes(index, beans.created_by)
+    call_graph = CallGraphBuilder(index, beans, values)
+    call_graph.build()
+
+    classes, methods = _output_entries(index, beans, EntryPointReader(values))
+    links = {
+        "feign": cross_links.link_feign_clients(classes, methods),
+        "messaging": cross_links.link_messages_to_listeners(methods, cross_links.find_listeners(index, values), index),
+    }
+    advice_count, advised_count, links["aspects"] = aspects.apply_aspects(
+        index, beans.names_of(), set(beans.created_by), methods
+    )
+    _add_builtin_methods(call_graph.builtin_repository_methods, classes, methods)
+
+    previous = read_json(os.path.join(output_folder, "data.json"), default=None)
+    if not isinstance(previous, dict):
+        previous = None
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    changes, changed = compare_with_previous(previous, classes, methods, now)
+    versions = read_build_versions(root, build_modules)
+    multi = len(build_modules) > 1
+    meta = {
+        "project": os.path.basename(root),
+        "root": root,
+        "scannedAt": now,
+        "parser": PARSER_VERSION,
+        "javaFiles": len(project.files),
+        "reparsed": project.reparsed,
+        "groups": build_modules if multi else [],
+        "apps": [class_id for class_id, entry in classes.items() if entry["layer"] == "app"],
+        "modes": module_info["modes"],
+        "basePackages": module_info["bases"],
+        "springBoot": versions["springBoot"],
+        "java": versions["java"],
+        "buildTool": versions["buildTool"],
+        "namespace": _ee_namespace(index),
+        "counts": _count_layers(classes),
+        "methods": sum(1 for entry in methods.values() if not entry.get("builtin")),
+        "endpoints": sum(1 for entry in methods.values() if entry.get("endpoint")),
+        "links": links,
+        "properties": len(properties),
+    }
+    modules: Dict[str, Dict[str, Any]] = module_info["modules"]  # type: ignore[assignment]
+    data = {
+        "meta": meta,
+        "modules": sorted(modules.values(), key=lambda m: (m["group"] or "", m["name"])),
+        "classes": classes,
+        "methods": methods,
+        "changes": changes,
+    }
+    data_path = os.path.join(output_folder, "data.json")
+    write_json(data_path, data)
+    update_history(
+        os.path.join(output_folder, "history.json"),
+        {
+            "at": now,
+            "classes": len(classes),
+            "methods": meta["methods"],
+            "added": len(changes["added"]),
+            "changed": len(changes["changed"]),
+            "removed": len(changes["removed"]),
+        }
+        if previous is None or changed
+        else None,
+    )
+    _print_summary(data, len(modules), advice_count, advised_count, previous, data_path)
+    return data
+
+
+def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedProject:
+    """Parse every Java file (or take it from the cache) and index the classes by fqcn."""
+    parse_options = ParseOptions(options.include_snippets, options.snippet_lines)
+    paths = find_java_files(root, options.include_tests)
+    relative_paths = [os.path.relpath(path, root).replace(os.sep, "/") for path in paths]
+    if options.exclude:
+        relative_paths = [path for path in relative_paths if not is_excluded(path, options.exclude)]
+    if not relative_paths:
+        raise ScanError("No .java files found under " + root)
+    classes: Dict[str, ProjectClass] = {}
+    reparsed = 0
+    for relative_path in relative_paths:
+        content = _read_bytes(os.path.join(root, relative_path))
+        if content is None:
+            continue
+        content_hash = hashlib.sha1(content).hexdigest()
+        record = cache.get(relative_path, content_hash)
+        if record is None:
+            record = _parse_safely(content, relative_path, parse_options)
+            reparsed += 1
+        cache.put(relative_path, content_hash, record)
+        for class_record in record["classes"]:
+            classes[class_record["fqcn"]] = ProjectClass(class_record, build_module_of(relative_path))
+    cache.save()
+    return ParsedProject(relative_paths, classes, reparsed)
+
+
+def _read_bytes(path: str) -> Optional[bytes]:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+def _parse_safely(content: bytes, relative_path: str, options: ParseOptions) -> FileRecord:
+    """Parse one file; an unexpected error skips the file with a warning instead of stopping the scan."""
+    try:
+        return parse_java_file(content.decode("utf-8", "replace").replace("\r\n", "\n"), relative_path, options)
+    except Exception as error:
+        print(f"  ! could not parse {relative_path}: {error}", file=sys.stderr)
+        return {"package": "", "imports": [], "classes": []}
+
+
+def _wire_beans(index: ClassIndex, beans_file: Optional[str]) -> BeanRegistry:
+    beans = BeanRegistry(index)
+    beans.register_annotated_classes()
+    if beans_file:
+        beans.load_actuator_beans(beans_file)
+    for project_class in index.classes.values():
+        for method in project_class.methods:
+            method.id = method.signature_id()
+    collect_effective_annotations(index)
+    beans.register_bean_methods()
+    return beans
+
+
+def _output_entries(
+    index: ClassIndex, beans: BeanRegistry, entry_points: EntryPointReader
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    classes: Dict[str, Any] = {}
+    methods: Dict[str, Any] = {}
+    for fqcn, project_class in index.classes.items():
+        classes[fqcn] = class_entry(project_class, index, beans)
+        feign = feign_target(project_class)
+        for method in project_class.methods:
+            methods[method.id] = method_entry(project_class, method, entry_points, feign)
+    return classes, methods
+
+
+def _add_builtin_methods(builtins: Dict[str, Dict[str, Any]], classes: Dict[str, Any], methods: Dict[str, Any]) -> None:
+    for method_id, builtin in builtins.items():
+        class_id = builtin["cls"]
+        methods[method_id] = builtin_method_entry(method_id, class_id, builtin["name"], classes[class_id]["line"])
+        classes[class_id]["methods"].append(method_id)
+
+
+def _ee_namespace(index: ClassIndex) -> Optional[str]:
+    """``jakarta`` or ``javax``: which Jakarta EE namespace the code imports more (Spring Boot 3 vs 2)."""
+    imports = [imported for project_class in index.classes.values() for imported in project_class.imports]
+    jakarta = sum(1 for imported in imports if imported.startswith("jakarta."))
+    javax = sum(1 for imported in imports if JAVAX_EE_PACKAGES.match(imported))
+    if jakarta > javax:
+        return "jakarta"
+    return "javax" if javax else None
+
+
+def _count_layers(classes: Dict[str, Any]) -> Dict[str, int]:
+    counts: Dict[str, int] = {}
+    for entry in classes.values():
+        counts[entry["layer"]] = counts.get(entry["layer"], 0) + 1
+    return counts
+
+
+def _print_summary(
+    data: Dict[str, Any],
+    module_count: int,
+    advice_count: int,
+    advised_count: int,
+    previous: Optional[Dict[str, Any]],
+    data_path: str,
+) -> None:
+    meta = data["meta"]
+    changes = data["changes"]
+    build_modules = f" in {len(meta['groups'])} build modules" if meta["groups"] else ""
+    print(
+        f"Scanned {meta['javaFiles']} Java files ({meta['reparsed']} re-parsed), {len(data['classes'])} classes, "
+        f"{meta['methods']} functions, {meta['endpoints']} API endpoints, {module_count} modules{build_modules}."
+    )
+    print(f"Spring Boot {meta['springBoot'] or '?'}, Java {meta['java'] or '?'}, {meta['namespace'] or '?'} imports.")
+    if meta["links"]["feign"]:
+        print(f"Linked {meta['links']['feign']} Feign client calls to the API they call in another service.")
+    if meta["links"]["messaging"]:
+        print(
+            f"Linked {meta['links']['messaging']} message/event sends to their listeners "
+            "(Kafka, JMS, RabbitMQ, Spring events)."
+        )
+    if advice_count:
+        print(f"Found {advice_count} aspect advice(s) wrapping {advised_count} functions.")
+    if previous:
+        print(
+            f"Changes since last scan: {len(changes['addedClasses'])} new classes, "
+            f"{len(changes['removedClasses'])} removed classes, {len(changes['added'])} new / "
+            f"{len(changes['changed'])} changed / {len(changes['removed'])} removed functions."
+        )
+    print("Wrote " + data_path)
