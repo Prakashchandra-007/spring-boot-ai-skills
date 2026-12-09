@@ -110,7 +110,7 @@ def scan(options: ScanOptions) -> Dict[str, Any]:
         os.path.join(output_folder, "history.json"),
         _history_entry(data, now) if previous is None or changed else None,
     )
-    _print_summary(data, output, previous is not None and changed, previous, data_path)
+    _print_summary(data, output, changed, previous, data_path)
     return data
 
 
@@ -232,7 +232,7 @@ def _parse_safely(content: bytes, relative_path: str, options: ParseOptions) -> 
     """Parse one file; an unexpected error skips the file with a warning instead of stopping the scan."""
     try:
         return parse_java_file(content.decode("utf-8", "replace").replace("\r\n", "\n"), relative_path, options)
-    except Exception as error:
+    except Exception as error:  # one odd file must never stop the scan of a large codebase
         print(f"  ! could not parse {relative_path}: {error}", file=sys.stderr)
         return {"package": "", "imports": [], "classes": []}
 

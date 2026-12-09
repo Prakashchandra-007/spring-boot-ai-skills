@@ -140,14 +140,10 @@ class ClassIndex:
     def superclass_chain(self, fqcn: str) -> List[str]:
         """The class followed by its project superclasses, nearest first (stops at a cycle)."""
         chain = [fqcn]
-        current = fqcn
-        while (
-            current in self.classes
-            and self.classes[current].superclass
-            and self.classes[current].superclass not in chain
-        ):
-            current = self.classes[current].superclass  # type: ignore[assignment]
-            chain.append(current)
+        superclass = self.classes[fqcn].superclass if fqcn in self.classes else None
+        while superclass and superclass not in chain:
+            chain.append(superclass)
+            superclass = self.classes[superclass].superclass if superclass in self.classes else None
         return chain
 
 
