@@ -1,0 +1,359 @@
+"""Unit tests for Spring wiring (beans, values), call resolution, entry points, cross links and aspects."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from typing import Any, Dict
+
+from support import index_of, project_model
+
+from code_map import aspects
+from code_map.aspects import PointcutMatcher, glob_pattern, split_operators, type_pattern
+from code_map.cross_links import link_feign_clients, normalise_path
+from code_map.entry_points import EntryPointReader, feign_target
+from code_map.scanner import build_output
+from code_map.spring_wiring import BeanRegistry, ValueResolver, default_bean_name
+
+ORDERS = {
+    "src/main/resources/application.yml": "app:\n  topic: orders.v1\n",
+    "src/main/java/p/Topics.java": """
+        package p;
+        public class Topics { public static final String ORDERS = "${app.topic}"; }
+    """,
+    "src/main/java/p/OrderService.java": """
+        package p;
+        public interface OrderService { void place(Long id); }
+    """,
+    "src/main/java/p/StandardOrders.java": """
+        package p;
+        @Service @Primary
+        public class StandardOrders implements OrderService {
+            private final KafkaTemplate<String, String> kafka;
+            private final OrderRepository repository;
+            @Transactional
+            public void place(Long id) { repository.save(id); kafka.send(Topics.ORDERS, "x"); }
+            public void placeTwice(Long id) { place(id); this.place(id); }
+        }
+    """,
+    "src/main/java/p/ExpressOrders.java": """
+        package p;
+        @Service("express")
+        public class ExpressOrders implements OrderService {
+            public void place(Long id) { }
+        }
+    """,
+    "src/main/java/p/OrderRepository.java": """
+        package p;
+        public interface OrderRepository extends JpaRepository<Order, Long> { }
+    """,
+    "src/main/java/p/OrderController.java": """
+        package p;
+        @RestController
+        @RequestMapping(path = "/orders")
+        public class OrderController {
+            private OrderService orderService;
+            @Qualifier("express") private OrderService express;
+            private OrderService unknown;
+            @PostMapping public void create() { orderService.place(1L); }
+            @PostMapping("/express") public void fast() { express.place(1L); }
+            @GetMapping(Topics.ORDERS) public void topic() { }
+        }
+    """,
+    "src/main/java/p/Listener.java": """
+        package p;
+        @Component
+        public class Listener {
+            @KafkaListener(topics = Topics.ORDERS) public void on(String message) { }
+            @Scheduled(fixedDelay = 5000) public void tick() { }
+            @EventListener public void onPlaced(OrderPlaced event) { }
+        }
+    """,
+    "src/main/java/p/Config.java": """
+        package p;
+        @Configuration
+        public class Config {
+            @Bean(name = "clock") @Primary public Clock clock() { return new SystemClock(); }
+        }
+    """,
+    "src/main/java/p/Clock.java": "package p;\npublic interface Clock {}",
+    "src/main/java/p/SystemClock.java": "package p;\npublic class SystemClock implements Clock {}",
+}
+
+
+def calls_of(methods: Dict[str, Any], method_id: str) -> list:
+    return [
+        (call["to"], {k: v for k, v in call.items() if k not in ("to", "line")}) for call in methods[method_id]["calls"]
+    ]
+
+
+class SpringWiringTest(unittest.TestCase):
+    def test_default_bean_name(self) -> None:
+        self.assertEqual(default_bean_name("OrderService"), "orderService")
+        self.assertEqual(default_bean_name("URLParser"), "URLParser")
+        self.assertEqual(default_bean_name("A"), "a")
+
+    def test_beans_primary_and_bean_methods(self) -> None:
+        with project_model(ORDERS) as model:
+            beans = model.beans
+            self.assertEqual(beans.names["express"], "p.ExpressOrders")
+            self.assertEqual(beans.names["standardOrders"], "p.StandardOrders")
+            self.assertEqual(beans.names["clock"], "p.SystemClock")
+            self.assertEqual(beans.created_by, {"p.SystemClock": ["p.Config#clock()"]})
+            self.assertEqual(beans.primary, {"p.StandardOrders", "p.SystemClock"})
+            self.assertEqual(model.index["p.SystemClock"].layer, "component")
+
+    def test_pick_implementations(self) -> None:
+        with project_model(ORDERS) as model:
+            pick = model.beans.pick_implementations
+            self.assertEqual(pick("p.OrderService", "p.OrderController", "express"), (["p.ExpressOrders"], False))
+            self.assertEqual(pick("p.OrderService", "p.OrderController", "unknown"), (["p.StandardOrders"], False))
+            model.beans.primary.clear()
+            self.assertEqual(
+                pick("p.OrderService", "p.OrderController", "unknown"), (["p.ExpressOrders", "p.StandardOrders"], True)
+            )  # file order
+
+    def test_actuator_beans_decide_the_implementation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            beans_file = os.path.join(tmp, "beans.json")
+            with open(beans_file, "w") as handle:
+                json.dump(
+                    {
+                        "contexts": {
+                            "app": {
+                                "beans": {
+                                    "orderController": {"type": "p.OrderController", "dependencies": ["express"]},
+                                    "express": {"type": "p.ExpressOrders$$SpringCGLIB$$0"},
+                                }
+                            }
+                        }
+                    },
+                    handle,
+                )
+            with project_model(ORDERS) as model:
+                registry = BeanRegistry(model.index)
+                registry.load_actuator_beans(beans_file)
+                self.assertEqual(
+                    registry.dependencies, {"p.OrderController": {"p.ExpressOrders"}, "p.ExpressOrders": set()}
+                )
+                self.assertEqual(
+                    registry.pick_implementations("p.OrderService", "p.OrderController", "unknown"),
+                    (["p.ExpressOrders"], False),
+                )
+            registry.load_actuator_beans(os.path.join(tmp, "missing.json"))  # warns, does not raise
+
+    def test_value_resolver(self) -> None:
+        index = index_of(
+            'package p; public class Topics { public static final String A = "a-${env:dev}"; }',
+            'package q; class Uses { static final String LOCAL = "local"; @Value("${queue}") String queue; }',
+        )
+        values = ValueResolver(index, {"queue": "audit"})
+        uses = index["q.Uses"]
+        self.assertEqual(values.resolve('"plain"', uses), "plain")
+        self.assertEqual(values.resolve("Topics.A", uses), "a-dev")
+        self.assertEqual(values.resolve("LOCAL", uses), "local")
+        self.assertEqual(values.resolve("queue", uses), "audit")
+        self.assertEqual(values.resolve("A", None), "a-dev")  # unique constant name
+        self.assertEqual(values.resolve('"${missing}"', uses), "${missing}")
+        self.assertIsNone(values.resolve("Unknown.X", uses))
+        self.assertIsNone(values.resolve("a + b", uses))
+        self.assertIsNone(values.resolve(None, uses))
+
+
+class CallGraphTest(unittest.TestCase):
+    def test_calls_are_resolved_and_routed(self) -> None:
+        with project_model(ORDERS) as model:
+            methods = build_output(model).methods
+        self.assertEqual(calls_of(methods, "p.OrderController#create()"), [("p.StandardOrders#place(Long)", {})])
+        self.assertEqual(calls_of(methods, "p.OrderController#fast()"), [("p.ExpressOrders#place(Long)", {})])
+        self.assertEqual(
+            calls_of(methods, "p.StandardOrders#place(Long)"),
+            [("p.OrderRepository#save(*)", {}), ("p.Listener#on(String)", {"via": "kafka", "topic": "orders.v1"})],
+        )
+        self.assertTrue(methods["p.OrderRepository#save(*)"]["builtin"])
+        # Same-class calls bypass the @Transactional proxy; the call is recorded once.
+        self.assertEqual(
+            calls_of(methods, "p.StandardOrders#placeTwice(Long)"),
+            [("p.StandardOrders#place(Long)", {"selfCall": ["Transactional"]})],
+        )
+
+    def test_outside_system_calls(self) -> None:
+        with project_model(ORDERS) as model:
+            methods = build_output(model).methods
+        kafka = methods["p.StandardOrders#place(Long)"]["ext"]
+        self.assertEqual(
+            kafka,
+            [
+                {
+                    "kind": "kafka",
+                    "type": "KafkaTemplate",
+                    "call": "send",
+                    "target": "orders.v1",
+                    "line": 7,
+                    "linked": True,
+                }
+            ],
+        )
+
+    def test_unresolved_guess_is_marked_maybe(self) -> None:
+        files = dict(ORDERS)
+        files["src/main/java/p/StandardOrders.java"] = files["src/main/java/p/StandardOrders.java"].replace(
+            "@Primary", ""
+        )
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        self.assertEqual(
+            calls_of(methods, "p.OrderController#create()"),
+            [
+                ("p.ExpressOrders#place(Long)", {"maybe": True, "of": 2}),
+                ("p.StandardOrders#place(Long)", {"maybe": True, "of": 2}),
+            ],
+        )
+
+
+class EntryPointTest(unittest.TestCase):
+    def test_endpoints_and_triggers(self) -> None:
+        with project_model(ORDERS) as model:
+            methods = build_output(model).methods
+        self.assertEqual(methods["p.OrderController#create()"]["endpoint"], {"verb": "POST", "path": "/orders"})
+        self.assertEqual(methods["p.OrderController#fast()"]["endpoint"], {"verb": "POST", "path": "/orders/express"})
+        self.assertEqual(methods["p.OrderController#topic()"]["endpoint"], {"verb": "GET", "path": "/orders/orders.v1"})
+        self.assertEqual(
+            methods["p.Listener#on(String)"]["trigger"], {"kind": "kafka", "detail": "orders.v1 (Topics.ORDERS)"}
+        )
+        self.assertEqual(methods["p.Listener#tick()"]["trigger"], {"kind": "scheduled", "detail": "fixedDelay = 5000"})
+        self.assertEqual(
+            methods["p.Listener#onPlaced(OrderPlaced)"]["trigger"], {"kind": "event", "detail": "OrderPlaced"}
+        )
+
+    def test_mapping_path_forms(self) -> None:
+        index = index_of('package p; class C { static final String P = "/p"; }')
+        reader = EntryPointReader(ValueResolver(index, {"prefix": "/api"}))
+        owner = index["p.C"]
+        self.assertEqual(reader.mapping_path(owner, '"/a"'), "/a")
+        self.assertEqual(reader.mapping_path(owner, 'value = {"/a", "/b"}'), "/a")
+        self.assertEqual(reader.mapping_path(owner, 'path = "${prefix}/x", produces = "json"'), "/api/x")
+        self.assertEqual(reader.mapping_path(owner, "P"), "/p")
+        self.assertEqual(reader.mapping_path(owner, "UNKNOWN"), "UNKNOWN")
+        self.assertEqual(reader.mapping_path(owner, 'produces = "json"'), "")
+        self.assertEqual(reader.mapping_path(owner, ""), "")
+
+    def test_feign_target(self) -> None:
+        index = index_of(
+            'package p; @FeignClient(name = "billing", url = "${billing.url}") interface B {}',
+            'package p; @FeignClient("stock") interface S {}',
+            "package p; interface N {}",
+        )
+        self.assertEqual(feign_target(index["p.B"]), "${billing.url}")
+        self.assertEqual(feign_target(index["p.S"]), "stock")
+        self.assertIsNone(feign_target(index["p.N"]))
+
+
+class CrossLinkTest(unittest.TestCase):
+    def test_normalise_path(self) -> None:
+        self.assertEqual(normalise_path("/orders/{id}/"), "/orders/{}")
+        self.assertEqual(normalise_path(""), "/")
+
+    def test_feign_client_links_to_controller_in_named_service(self) -> None:
+        classes = {"C": {"group": "billing"}, "F": {"group": "orders", "feign": "billing"}}
+        methods: Dict[str, Any] = {
+            "C#create": {
+                "cls": "C",
+                "endpoint": {"verb": "POST", "path": "/invoices/{orderId}"},
+                "calls": [],
+                "line": 1,
+            },
+            "F#call": {"cls": "F", "outbound": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 9},
+        }
+        self.assertEqual(link_feign_clients(classes, methods), 1)
+        self.assertEqual(methods["F#call"]["calls"], [{"to": "C#create", "line": 9, "remote": True}])
+
+    def test_event_reaches_listeners_of_superclass(self) -> None:
+        files = {
+            "src/main/java/p/Base.java": "package p;\npublic class Base {}",
+            "src/main/java/p/Placed.java": "package p;\npublic class Placed extends Base {}",
+            "src/main/java/p/Publisher.java": """
+                package p;
+                @Component public class Publisher {
+                    private ApplicationEventPublisher events;
+                    public void go() { Placed event = new Placed(); events.publishEvent(event); }
+                }
+            """,
+            "src/main/java/p/Listeners.java": """
+                package p;
+                @Component public class Listeners {
+                    @EventListener(Base.class) public void any() { }
+                    @EventListener public void placed(Placed event) { }
+                }
+            """,
+        }
+        with project_model(files) as model:
+            output = build_output(model)
+        targets = [call["to"] for call in output.methods["p.Publisher#go()"]["calls"]]
+        self.assertEqual(targets, ["p.Listeners#placed(Placed)", "p.Listeners#any()"])
+        self.assertEqual(output.links["messaging"], 2)
+
+
+class AspectTest(unittest.TestCase):
+    FILES = {
+        "src/main/java/p/Tracked.java": "package p;\npublic @interface Tracked {}",
+        "src/main/java/p/svc/OrderService.java": """
+            package p.svc;
+            @Service public class OrderService {
+                public void place() { audit(); }
+                @Tracked public void audit() { }
+                void packagePrivate() { }
+                private void hidden() { }
+            }
+        """,
+        "src/main/java/p/Timing.java": """
+            package p;
+            @Aspect @Component public class Timing {
+                @Pointcut("execution(public * p.svc..*Service.*(..))") public void services() { }
+                @Around("services() && args(x)") public Object time() { return null; }
+                @Before("@annotation(tracked)") public void track(Tracked tracked) { }
+                @After("bean(order*) || within(p.svc.*)") public void after() { }
+                @AfterThrowing("!within(p..*)") public void never() { }
+            }
+        """,
+    }
+
+    def test_helpers(self) -> None:
+        self.assertEqual(
+            split_operators("a() && (b() || c()) and d()", ("&&", " and ")), ["a()", "(b() || c())", "d()"]
+        )
+        self.assertTrue(type_pattern("com..*Service").match("com.acme.x.OrderService"))
+        self.assertFalse(type_pattern("com.*Service").match("com.acme.OrderService"))
+        self.assertTrue(type_pattern("*").match("anything"))
+        self.assertTrue(glob_pattern("order*").match("orderService"))
+
+    def test_advice_matching(self) -> None:
+        with project_model(self.FILES) as model:
+            output = build_output(model)
+        methods = output.methods
+        self.assertEqual(
+            methods["p.Timing#time()"]["advisesSample"], ["p.svc.OrderService#audit()", "p.svc.OrderService#place()"]
+        )
+        self.assertEqual(methods["p.Timing#track(Tracked)"]["advisesSample"], ["p.svc.OrderService#audit()"])
+        self.assertEqual(methods["p.Timing#after()"]["advises"], 3)
+        self.assertNotIn("advises", methods["p.Timing#never()"])
+        self.assertEqual(len(methods["p.svc.OrderService#audit()"]["advisedBy"]), 3)
+        self.assertEqual((output.advice_count, output.advised_count), (4, 3))
+        # place() calls audit() on itself, so the aspects around audit() do not run for that call.
+        self.assertEqual(methods["p.svc.OrderService#place()"]["calls"][0]["selfCall"], ["aspect"])
+
+    def test_unknown_pointcut_matches_nothing(self) -> None:
+        matcher = PointcutMatcher([], {})
+        self.assertIsNone(matcher.matches("missing()", "p.A", {}))
+        self.assertIsNone(matcher.matches("args(x)", "p.A", {}))
+        self.assertIsNone(matcher.matches("", "p.A", {}))
+
+    def test_apply_aspects_without_aspects(self) -> None:
+        with project_model({"src/main/java/A.java": "class A {}"}) as model:
+            self.assertEqual(aspects.apply_aspects(model.index, {}, set(), {}), (0, 0, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()

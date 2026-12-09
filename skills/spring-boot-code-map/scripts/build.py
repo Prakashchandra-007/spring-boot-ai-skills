@@ -1,82 +1,53 @@
 #!/usr/bin/env python3
-"""
-Spring Boot code map - page builder (stdlib only, offline).
+"""Spring Boot code map: write .project-map/project-map.html, one page that opens offline in any browser.
 
-Combines .project-map/data.json + descriptions.json + flows.json with the viewer template and writes
-one self-contained file: .project-map/project-map.html (no internet needed to open it).
+Combines data.json (from scan.py), descriptions.json and flows.json with assets/viewer.html.
 
 Usage: python3 build.py <project_root> [--title "My App"]
 """
+
+from __future__ import annotations
+
 import argparse
-import hashlib
-import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.join(HERE, "..", "assets", "viewer.html")
-OUT_DIR = ".project-map"
+from code_map.json_files import read_json
+from code_map.page import render_page, viewer_descriptions, viewer_flows
+
+TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "viewer.html")
+OUTPUT_FOLDER = ".project-map"
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("root")
-    ap.add_argument("--title", default=None)
-    a = ap.parse_args()
-    root = os.path.abspath(a.root)
-    out = os.path.join(root, OUT_DIR)
-    dp = os.path.join(out, "data.json")
-    if not os.path.isfile(dp):
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("root", help="project folder that was scanned")
+    parser.add_argument("--title", help="name shown at the top of the page (default: the project folder name)")
+    args = parser.parse_args()
+
+    folder = os.path.join(os.path.abspath(args.root), OUTPUT_FOLDER)
+    data = read_json(os.path.join(folder, "data.json"))
+    if data is None:
         sys.exit("No scan found. Run scan.py first.")
-    data = json.load(open(dp, encoding="utf-8"))
-    desc_p = os.path.join(out, "descriptions.json")
-    desc = json.load(open(desc_p, encoding="utf-8")) if os.path.isfile(desc_p) else {}
-    flows_p = os.path.join(out, "flows.json")
-    flows = json.load(open(flows_p, encoding="utf-8")) if os.path.isfile(flows_p) else []
+    descriptions, outdated = viewer_descriptions(data, read_json(os.path.join(folder, "descriptions.json"), {}))
+    flows, broken_flows = viewer_flows(data, read_json(os.path.join(folder, "flows.json"), []))
+    data["desc"] = descriptions
+    data["flows"] = flows
+    if args.title:
+        data["meta"]["title"] = args.title
 
-    # current hashes, to flag descriptions written for older code
-    cur = {}
-    for k, c in data["classes"].items():
-        cur[k] = c["hash"]
-    for k, m in data["methods"].items():
-        cur[k] = m["hash"]
-    for m in data["modules"]:
-        ids = sorted(c for c, v in data["classes"].items() if v["module"] == m["id"])
-        cur["module:" + m["id"]] = hashlib.sha1("|".join(ids).encode()).hexdigest()[:16]
-    cur["app"] = hashlib.sha1("|".join(sorted(m["id"] for m in data["modules"])).encode()).hexdigest()[:16]
-    vdesc, stale = {}, 0
-    for k, d in desc.items():
-        if k not in cur:
-            continue  # code was removed
-        s = d.get("hash") != cur[k]
-        stale += s
-        vdesc[k] = {"t": d.get("text", ""), "s": bool(s)}
+    with open(TEMPLATE, encoding="utf-8") as template:
+        page = render_page(template.read(), data)
+    page_path = os.path.join(folder, "project-map.html")
+    with open(page_path, "w", encoding="utf-8") as output:
+        output.write(page)
 
-    vflows, broken = [], []
-    for f in flows:
-        steps = [s for s in f.get("steps", []) if s.get("m") in data["methods"]]
-        if len(steps) < len(f.get("steps", [])):
-            broken.append(f.get("title", f.get("id")))
-        if steps:
-            g = dict(f)
-            g["steps"] = steps
-            g["outdated"] = len(steps) < len(f.get("steps", []))
-            vflows.append(g)
-
-    data["desc"] = vdesc
-    data["flows"] = vflows
-    if a.title:
-        data["meta"]["title"] = a.title
-    js = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    tpl = open(TEMPLATE, encoding="utf-8").read()
-    if "/*__DATA__*/null" not in tpl:
-        sys.exit("Template placeholder missing")
-    html = tpl.replace("/*__DATA__*/null", js, 1)
-    op = os.path.join(out, "project-map.html")
-    open(op, "w", encoding="utf-8").write(html)
-    print("Wrote %s (%.1f MB). %d descriptions (%d out of date), %d flows%s." % (
-        op, len(html.encode("utf-8")) / 1e6, len(vdesc), stale, len(vflows),
-        (" - flows with removed steps: " + ", ".join(broken)) if broken else ""))
+    size_mb = len(page.encode("utf-8")) / 1e6
+    broken = f" - flows with removed steps: {', '.join(broken_flows)}" if broken_flows else ""
+    print(
+        f"Wrote {page_path} ({size_mb:.1f} MB). {len(descriptions)} descriptions ({outdated} out of date), "
+        f"{len(flows)} flows{broken}."
+    )
 
 
 if __name__ == "__main__":

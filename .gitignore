@@ -8,3 +8,8 @@ __pycache__/
 **/.project-map/pending.json
 **/.project-map/answers.json
 **/.project-map/project-map.html
+# development tools
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/

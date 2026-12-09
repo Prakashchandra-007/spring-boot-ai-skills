@@ -1,0 +1,39 @@
+name: code-map scanner
+
+on:
+  push:
+    paths: ["skills/spring-boot-code-map/**", "examples/demo-shop/**", ".github/workflows/code-map-scanner.yml"]
+  pull_request:
+    paths: ["skills/spring-boot-code-map/**", "examples/demo-shop/**", ".github/workflows/code-map-scanner.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ["3.8", "3.13"]
+    defaults:
+      run:
+        working-directory: skills/spring-boot-code-map
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Tests (standard library only)
+        run: python -m unittest discover -s tests -v
+
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/spring-boot-code-map
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff==0.16.9 mypy==2.3.1
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy --strict scripts/code_map scripts/scan.py scripts/describe.py scripts/build.py

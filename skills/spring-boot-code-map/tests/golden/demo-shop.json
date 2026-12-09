@@ -1,0 +1,4788 @@
+{
+ "first": {
+  "data": {
+   "changes": {
+    "added": [],
+    "addedClasses": [],
+    "at": "<time>",
+    "changed": [],
+    "first": true,
+    "removed": [],
+    "removedClasses": [],
+    "since": null
+   },
+   "classes": {
+    "com.acme.shop.ShopApplication": {
+     "annArgs": {},
+     "anns": [
+      "SpringBootApplication",
+      "EnableScheduling"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/ShopApplication.java",
+     "group": ".",
+     "hash": "146a5e9b5b5f98bf",
+     "id": "com.acme.shop.ShopApplication",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "app",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.ShopApplication#main(String)"
+     ],
+     "module": "core",
+     "name": "ShopApplication",
+     "pkg": "com.acme.shop",
+     "primary": false
+    },
+    "com.acme.shop.common.AuditAspect": {
+     "annArgs": {},
+     "anns": [
+      "Aspect",
+      "Component",
+      "Slf4j"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/common/AuditAspect.java",
+     "group": ".",
+     "hash": "906c689a8c9de483",
+     "id": "com.acme.shop.common.AuditAspect",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "aspect",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.common.AuditAspect#apiCalls()",
+      "com.acme.shop.common.AuditAspect#audit(ProceedingJoinPoint,Audited)",
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)",
+      "com.acme.shop.common.AuditAspect#currentUser()"
+     ],
+     "module": "common",
+     "name": "AuditAspect",
+     "pkg": "com.acme.shop.common",
+     "primary": false
+    },
+    "com.acme.shop.common.Audited": {
+     "annArgs": {
+      "Retention": "RetentionPolicy.RUNTIME",
+      "Target": "ElementType.METHOD"
+     },
+     "anns": [
+      "Target",
+      "Retention"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/common/Audited.java",
+     "group": ".",
+     "hash": "5b0048a328ba0bbb",
+     "id": "com.acme.shop.common.Audited",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "annotation",
+     "layer": "util",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.common.Audited#action()"
+     ],
+     "module": "common",
+     "name": "Audited",
+     "pkg": "com.acme.shop.common",
+     "primary": false
+    },
+    "com.acme.shop.common.GlobalExceptionHandler": {
+     "annArgs": {},
+     "anns": [
+      "RestControllerAdvice"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/common/GlobalExceptionHandler.java",
+     "group": ".",
+     "hash": "50d3258483400489",
+     "id": "com.acme.shop.common.GlobalExceptionHandler",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "errorhandler",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.common.GlobalExceptionHandler#badRequest(IllegalArgumentException)"
+     ],
+     "module": "common",
+     "name": "GlobalExceptionHandler",
+     "pkg": "com.acme.shop.common",
+     "primary": false
+    },
+    "com.acme.shop.common.KafkaTopics": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "ORDER_EVENTS",
+       "ref": null,
+       "type": "String"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/common/KafkaTopics.java",
+     "group": ".",
+     "hash": "10fdde81a3f55bdf",
+     "id": "com.acme.shop.common.KafkaTopics",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "model",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.common.KafkaTopics#<init>()"
+     ],
+     "module": "common",
+     "name": "KafkaTopics",
+     "pkg": "com.acme.shop.common",
+     "primary": false
+    },
+    "com.acme.shop.config.AppConfig": {
+     "annArgs": {},
+     "anns": [
+      "Configuration"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/config/AppConfig.java",
+     "group": ".",
+     "hash": "95097af8d9a7bbd0",
+     "id": "com.acme.shop.config.AppConfig",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "config",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.config.AppConfig#restTemplate()",
+      "com.acme.shop.config.AppConfig#priceCalculator()"
+     ],
+     "module": "core",
+     "name": "AppConfig",
+     "pkg": "com.acme.shop.config",
+     "primary": false
+    },
+    "com.acme.shop.config.SecurityConfig": {
+     "annArgs": {},
+     "anns": [
+      "Configuration",
+      "EnableWebSecurity"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/config/SecurityConfig.java",
+     "group": ".",
+     "hash": "89553b13d4b54718",
+     "id": "com.acme.shop.config.SecurityConfig",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "config",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.config.SecurityConfig#filterChain(HttpSecurity)"
+     ],
+     "module": "core",
+     "name": "SecurityConfig",
+     "pkg": "com.acme.shop.config",
+     "primary": false
+    },
+    "com.acme.shop.customer.Customer": {
+     "annArgs": {},
+     "anns": [
+      "Entity",
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "id",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "name",
+       "ref": null,
+       "type": "String"
+      },
+      {
+       "name": "email",
+       "ref": null,
+       "type": "String"
+      },
+      {
+       "name": "paymentToken",
+       "ref": null,
+       "type": "String"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/customer/Customer.java",
+     "group": ".",
+     "hash": "5b7fd401a6bf57cd",
+     "id": "com.acme.shop.customer.Customer",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "entity",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.customer.Customer#<init>(String,String)"
+     ],
+     "module": "customer",
+     "name": "Customer",
+     "pkg": "com.acme.shop.customer",
+     "primary": false
+    },
+    "com.acme.shop.customer.CustomerController": {
+     "annArgs": {
+      "RequestMapping": "\"/api/customers\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "customerService",
+       "ref": "com.acme.shop.customer.CustomerService",
+       "type": "CustomerService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/customer/CustomerController.java",
+     "group": ".",
+     "hash": "af7a0985d0fc46bc",
+     "id": "com.acme.shop.customer.CustomerController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.customer.CustomerController#signup(SignupRequest)"
+     ],
+     "module": "customer",
+     "name": "CustomerController",
+     "pkg": "com.acme.shop.customer",
+     "primary": false
+    },
+    "com.acme.shop.customer.CustomerRepository": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/customer/CustomerRepository.java",
+     "group": ".",
+     "hash": "1dfcc87ddb640b8c",
+     "id": "com.acme.shop.customer.CustomerRepository",
+     "implementedBy": [],
+     "implements": [
+      "JpaRepository<Customer, Long>"
+     ],
+     "kind": "interface",
+     "layer": "repository",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.customer.CustomerRepository#existsByEmail(String)",
+      "com.acme.shop.customer.CustomerRepository#findById(*)",
+      "com.acme.shop.customer.CustomerRepository#save(*)"
+     ],
+     "module": "customer",
+     "name": "CustomerRepository",
+     "pkg": "com.acme.shop.customer",
+     "primary": false
+    },
+    "com.acme.shop.customer.CustomerService": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "customerRepository",
+       "ref": "com.acme.shop.customer.CustomerRepository",
+       "type": "CustomerRepository"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/customer/CustomerService.java",
+     "group": ".",
+     "hash": "97a19cd76b62870a",
+     "id": "com.acme.shop.customer.CustomerService",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "service",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.customer.CustomerService#getCustomer(Long)",
+      "com.acme.shop.customer.CustomerService#register(SignupRequest)"
+     ],
+     "module": "customer",
+     "name": "CustomerService",
+     "pkg": "com.acme.shop.customer",
+     "primary": false
+    },
+    "com.acme.shop.inventory.InventoryController": {
+     "annArgs": {
+      "RequestMapping": "\"/api/inventory\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "inventoryService",
+       "ref": "com.acme.shop.inventory.InventoryService",
+       "type": "InventoryService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/inventory/InventoryController.java",
+     "group": ".",
+     "hash": "6a0515193f835a86",
+     "id": "com.acme.shop.inventory.InventoryController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.inventory.InventoryController#available(String)",
+      "com.acme.shop.inventory.InventoryController#correct(String,int)"
+     ],
+     "module": "inventory",
+     "name": "InventoryController",
+     "pkg": "com.acme.shop.inventory",
+     "primary": false
+    },
+    "com.acme.shop.inventory.InventoryService": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "stockRepository",
+       "ref": "com.acme.shop.inventory.StockRepository",
+       "type": "StockRepository"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/inventory/InventoryService.java",
+     "group": ".",
+     "hash": "5ab62963a39f1591",
+     "id": "com.acme.shop.inventory.InventoryService",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "service",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.inventory.InventoryService#reserve(List)",
+      "com.acme.shop.inventory.InventoryService#release(List)",
+      "com.acme.shop.inventory.InventoryService#available(String)",
+      "com.acme.shop.inventory.InventoryService#applyWarehouseCount(String,int)"
+     ],
+     "module": "inventory",
+     "name": "InventoryService",
+     "pkg": "com.acme.shop.inventory",
+     "primary": false
+    },
+    "com.acme.shop.inventory.Stock": {
+     "annArgs": {},
+     "anns": [
+      "Entity",
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "id",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "sku",
+       "ref": null,
+       "type": "String"
+      },
+      {
+       "name": "available",
+       "ref": null,
+       "type": "int"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/inventory/Stock.java",
+     "group": ".",
+     "hash": "8cd62247e9ed6db1",
+     "id": "com.acme.shop.inventory.Stock",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "entity",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.inventory.Stock#<init>(String)"
+     ],
+     "module": "inventory",
+     "name": "Stock",
+     "pkg": "com.acme.shop.inventory",
+     "primary": false
+    },
+    "com.acme.shop.inventory.StockRepository": {
+     "annArgs": {},
+     "anns": [
+      "Repository"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/inventory/StockRepository.java",
+     "group": ".",
+     "hash": "50ab9b16f4b453a7",
+     "id": "com.acme.shop.inventory.StockRepository",
+     "implementedBy": [],
+     "implements": [
+      "JpaRepository<Stock, Long>"
+     ],
+     "kind": "interface",
+     "layer": "repository",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.inventory.StockRepository#findBySku(String)",
+      "com.acme.shop.inventory.StockRepository#save(*)"
+     ],
+     "module": "inventory",
+     "name": "StockRepository",
+     "pkg": "com.acme.shop.inventory",
+     "primary": false
+    },
+    "com.acme.shop.inventory.WarehouseClient": {
+     "annArgs": {
+      "FeignClient": "name = \"warehouse\", url = \"${warehouse.url}\""
+     },
+     "anns": [
+      "FeignClient"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": "${warehouse.url}",
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/inventory/WarehouseClient.java",
+     "group": ".",
+     "hash": "25c60ac446687439",
+     "id": "com.acme.shop.inventory.WarehouseClient",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "interface",
+     "layer": "client",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.inventory.WarehouseClient#allStock()"
+     ],
+     "module": "inventory",
+     "name": "WarehouseClient",
+     "pkg": "com.acme.shop.inventory",
+     "primary": false
+    },
+    "com.acme.shop.inventory.WarehouseSyncJob": {
+     "annArgs": {},
+     "anns": [
+      "Component",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "warehouseClient",
+       "ref": "com.acme.shop.inventory.WarehouseClient",
+       "type": "WarehouseClient"
+      },
+      {
+       "name": "inventoryService",
+       "ref": "com.acme.shop.inventory.InventoryService",
+       "type": "InventoryService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/inventory/WarehouseSyncJob.java",
+     "group": ".",
+     "hash": "b57527a502b358c5",
+     "id": "com.acme.shop.inventory.WarehouseSyncJob",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "scheduler",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.inventory.WarehouseSyncJob#sync()"
+     ],
+     "module": "inventory",
+     "name": "WarehouseSyncJob",
+     "pkg": "com.acme.shop.inventory",
+     "primary": false
+    },
+    "com.acme.shop.loyalty.LoyaltyAccount": {
+     "annArgs": {},
+     "anns": [
+      "Entity",
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "id",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "customerId",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "points",
+       "ref": null,
+       "type": "int"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/loyalty/LoyaltyAccount.java",
+     "group": ".",
+     "hash": "ec69b85d2d377dd9",
+     "id": "com.acme.shop.loyalty.LoyaltyAccount",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "entity",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.loyalty.LoyaltyAccount#<init>(Long)"
+     ],
+     "module": "loyalty",
+     "name": "LoyaltyAccount",
+     "pkg": "com.acme.shop.loyalty",
+     "primary": false
+    },
+    "com.acme.shop.loyalty.LoyaltyAccountRepository": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/loyalty/LoyaltyAccountRepository.java",
+     "group": ".",
+     "hash": "c2cdb707f58f887b",
+     "id": "com.acme.shop.loyalty.LoyaltyAccountRepository",
+     "implementedBy": [],
+     "implements": [
+      "JpaRepository<LoyaltyAccount, Long>"
+     ],
+     "kind": "interface",
+     "layer": "repository",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.loyalty.LoyaltyAccountRepository#findByCustomerId(Long)",
+      "com.acme.shop.loyalty.LoyaltyAccountRepository#save(*)"
+     ],
+     "module": "loyalty",
+     "name": "LoyaltyAccountRepository",
+     "pkg": "com.acme.shop.loyalty",
+     "primary": false
+    },
+    "com.acme.shop.loyalty.LoyaltyService": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "accountRepository",
+       "ref": "com.acme.shop.loyalty.LoyaltyAccountRepository",
+       "type": "LoyaltyAccountRepository"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/loyalty/LoyaltyService.java",
+     "group": ".",
+     "hash": "e9f0ad83fc0b4a5d",
+     "id": "com.acme.shop.loyalty.LoyaltyService",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "service",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.loyalty.LoyaltyService#onOrderPlaced(OrderPlacedEvent)",
+      "com.acme.shop.loyalty.LoyaltyService#addPoints(Long,int)"
+     ],
+     "module": "loyalty",
+     "name": "LoyaltyService",
+     "pkg": "com.acme.shop.loyalty",
+     "primary": false
+    },
+    "com.acme.shop.notification.EmailSender": {
+     "annArgs": {
+      "Component": "\"emailSender\""
+     },
+     "anns": [
+      "Component",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "mailSender",
+       "ref": null,
+       "type": "JavaMailSender"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/notification/EmailSender.java",
+     "group": ".",
+     "hash": "8ac281d3536dcb4d",
+     "id": "com.acme.shop.notification.EmailSender",
+     "implementedBy": [],
+     "implements": [
+      "com.acme.shop.notification.NotificationSender"
+     ],
+     "kind": "class",
+     "layer": "client",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.notification.EmailSender#send(String,String)"
+     ],
+     "module": "notification",
+     "name": "EmailSender",
+     "pkg": "com.acme.shop.notification",
+     "primary": false
+    },
+    "com.acme.shop.notification.NotificationSender": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/notification/NotificationSender.java",
+     "group": ".",
+     "hash": "75d9cb42e14cfda6",
+     "id": "com.acme.shop.notification.NotificationSender",
+     "implementedBy": [
+      "com.acme.shop.notification.EmailSender",
+      "com.acme.shop.notification.SmsSender"
+     ],
+     "implements": [],
+     "kind": "interface",
+     "layer": "client",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.notification.NotificationSender#send(String,String)"
+     ],
+     "module": "notification",
+     "name": "NotificationSender",
+     "pkg": "com.acme.shop.notification",
+     "primary": false
+    },
+    "com.acme.shop.notification.NotificationService": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "customerService",
+       "ref": "com.acme.shop.customer.CustomerService",
+       "type": "CustomerService"
+      },
+      {
+       "name": "emailChannel",
+       "ref": "com.acme.shop.notification.NotificationSender",
+       "type": "NotificationSender"
+      },
+      {
+       "name": "smsChannel",
+       "ref": "com.acme.shop.notification.NotificationSender",
+       "type": "NotificationSender"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/notification/NotificationService.java",
+     "group": ".",
+     "hash": "9d45c80cc18b2bb7",
+     "id": "com.acme.shop.notification.NotificationService",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "service",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)",
+      "com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)"
+     ],
+     "module": "notification",
+     "name": "NotificationService",
+     "pkg": "com.acme.shop.notification",
+     "primary": false
+    },
+    "com.acme.shop.notification.OrderEventListener": {
+     "annArgs": {},
+     "anns": [
+      "Component",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "notificationService",
+       "ref": "com.acme.shop.notification.NotificationService",
+       "type": "NotificationService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/notification/OrderEventListener.java",
+     "group": ".",
+     "hash": "004c9b867c599cb4",
+     "id": "com.acme.shop.notification.OrderEventListener",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "listener",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)"
+     ],
+     "module": "notification",
+     "name": "OrderEventListener",
+     "pkg": "com.acme.shop.notification",
+     "primary": false
+    },
+    "com.acme.shop.notification.SmsSender": {
+     "annArgs": {},
+     "anns": [
+      "Component",
+      "Primary"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "restTemplate",
+       "ref": null,
+       "type": "RestTemplate"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/notification/SmsSender.java",
+     "group": ".",
+     "hash": "2e3d7a232f663ef2",
+     "id": "com.acme.shop.notification.SmsSender",
+     "implementedBy": [],
+     "implements": [
+      "com.acme.shop.notification.NotificationSender"
+     ],
+     "kind": "class",
+     "layer": "client",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.notification.SmsSender#send(String,String)"
+     ],
+     "module": "notification",
+     "name": "SmsSender",
+     "pkg": "com.acme.shop.notification",
+     "primary": true
+    },
+    "com.acme.shop.order.DefaultPriceCalculator": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [
+      "com.acme.shop.config.AppConfig#priceCalculator()"
+     ],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "taxRate",
+       "ref": null,
+       "type": "BigDecimal"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/DefaultPriceCalculator.java",
+     "group": ".",
+     "hash": "25929306836bb3f9",
+     "id": "com.acme.shop.order.DefaultPriceCalculator",
+     "implementedBy": [],
+     "implements": [
+      "com.acme.shop.order.PriceCalculator"
+     ],
+     "kind": "class",
+     "layer": "component",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.order.DefaultPriceCalculator#<init>(BigDecimal)",
+      "com.acme.shop.order.DefaultPriceCalculator#total(List)"
+     ],
+     "module": "order",
+     "name": "DefaultPriceCalculator",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.Order": {
+     "annArgs": {
+      "Table": "name = \"orders\""
+     },
+     "anns": [
+      "Entity",
+      "Table",
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "id",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "customerId",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "paymentId",
+       "ref": null,
+       "type": "String"
+      },
+      {
+       "name": "status",
+       "ref": "com.acme.shop.order.OrderStatus",
+       "type": "OrderStatus"
+      },
+      {
+       "name": "items",
+       "ref": null,
+       "type": "List<OrderItem>"
+      },
+      {
+       "name": "createdAt",
+       "ref": null,
+       "type": "LocalDateTime"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/Order.java",
+     "group": ".",
+     "hash": "dd26164dc36fcf9b",
+     "id": "com.acme.shop.order.Order",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "entity",
+     "line": 5,
+     "methods": [],
+     "module": "order",
+     "name": "Order",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderController": {
+     "annArgs": {
+      "RequestMapping": "\"/api/orders\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "orderService",
+       "ref": "com.acme.shop.order.OrderService",
+       "type": "OrderService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/OrderController.java",
+     "group": ".",
+     "hash": "33a8812ec0736118",
+     "id": "com.acme.shop.order.OrderController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 7,
+     "methods": [
+      "com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)",
+      "com.acme.shop.order.OrderController#getOrder(Long)",
+      "com.acme.shop.order.OrderController#cancel(Long)"
+     ],
+     "module": "order",
+     "name": "OrderController",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderEvent": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/OrderEvent.java",
+     "group": ".",
+     "hash": "1b6e8df7f2a494c8",
+     "id": "com.acme.shop.order.OrderEvent",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "record",
+     "layer": "model",
+     "line": 2,
+     "methods": [],
+     "module": "order",
+     "name": "OrderEvent",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderEventPublisher": {
+     "annArgs": {},
+     "anns": [
+      "Component",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "kafkaTemplate",
+       "ref": null,
+       "type": "KafkaTemplate<String, Object>"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/OrderEventPublisher.java",
+     "group": ".",
+     "hash": "15ec7c64a6a1a542",
+     "id": "com.acme.shop.order.OrderEventPublisher",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "client",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)",
+      "com.acme.shop.order.OrderEventPublisher#orderCancelled(Order,String)"
+     ],
+     "module": "order",
+     "name": "OrderEventPublisher",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderPlacedEvent": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/OrderPlacedEvent.java",
+     "group": ".",
+     "hash": "2cc5f2baef310187",
+     "id": "com.acme.shop.order.OrderPlacedEvent",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "record",
+     "layer": "model",
+     "line": 2,
+     "methods": [],
+     "module": "order",
+     "name": "OrderPlacedEvent",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderRepository": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/OrderRepository.java",
+     "group": ".",
+     "hash": "1a79e2bf56ec046e",
+     "id": "com.acme.shop.order.OrderRepository",
+     "implementedBy": [],
+     "implements": [
+      "JpaRepository<Order, Long>"
+     ],
+     "kind": "interface",
+     "layer": "repository",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.order.OrderRepository#findByStatusAndCreatedAtBefore(OrderStatus,LocalDateTime)",
+      "com.acme.shop.order.OrderRepository#findByCustomerIdOrderByCreatedAtDesc(Long)",
+      "com.acme.shop.order.OrderRepository#save(*)",
+      "com.acme.shop.order.OrderRepository#findById(*)"
+     ],
+     "module": "order",
+     "name": "OrderRepository",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderResponse": {
+     "annArgs": {},
+     "anns": [
+      "Data",
+      "Builder"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "id",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "status",
+       "ref": null,
+       "type": "String"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/OrderResponse.java",
+     "group": ".",
+     "hash": "5059a912d7e6a2b8",
+     "id": "com.acme.shop.order.OrderResponse",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "model",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.order.OrderResponse#from(Order)"
+     ],
+     "module": "order",
+     "name": "OrderResponse",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderService": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/OrderService.java",
+     "group": ".",
+     "hash": "20c7a896d4f1e734",
+     "id": "com.acme.shop.order.OrderService",
+     "implementedBy": [
+      "com.acme.shop.order.OrderServiceImpl"
+     ],
+     "implements": [],
+     "kind": "interface",
+     "layer": "service",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.order.OrderService#placeOrder(PlaceOrderRequest)",
+      "com.acme.shop.order.OrderService#getOrder(Long)",
+      "com.acme.shop.order.OrderService#cancelOrder(Long,String)",
+      "com.acme.shop.order.OrderService#cancelUnpaidOrders()"
+     ],
+     "module": "order",
+     "name": "OrderService",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderServiceImpl": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "orderRepository",
+       "ref": "com.acme.shop.order.OrderRepository",
+       "type": "OrderRepository"
+      },
+      {
+       "name": "inventoryService",
+       "ref": "com.acme.shop.inventory.InventoryService",
+       "type": "InventoryService"
+      },
+      {
+       "name": "paymentService",
+       "ref": "com.acme.shop.payment.PaymentService",
+       "type": "PaymentService"
+      },
+      {
+       "name": "customerService",
+       "ref": "com.acme.shop.customer.CustomerService",
+       "type": "CustomerService"
+      },
+      {
+       "name": "eventPublisher",
+       "ref": "com.acme.shop.order.OrderEventPublisher",
+       "type": "OrderEventPublisher"
+      },
+      {
+       "name": "validator",
+       "ref": "com.acme.shop.order.OrderValidator",
+       "type": "OrderValidator"
+      },
+      {
+       "name": "priceCalculator",
+       "ref": "com.acme.shop.order.PriceCalculator",
+       "type": "PriceCalculator"
+      },
+      {
+       "name": "applicationEvents",
+       "ref": null,
+       "type": "ApplicationEventPublisher"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/OrderServiceImpl.java",
+     "group": ".",
+     "hash": "062a4e087e38902d",
+     "id": "com.acme.shop.order.OrderServiceImpl",
+     "implementedBy": [],
+     "implements": [
+      "com.acme.shop.order.OrderService"
+     ],
+     "kind": "class",
+     "layer": "service",
+     "line": 13,
+     "methods": [
+      "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)",
+      "com.acme.shop.order.OrderServiceImpl#getOrder(Long)",
+      "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)",
+      "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()",
+      "com.acme.shop.order.OrderServiceImpl#calculateTotal(PlaceOrderRequest)",
+      "com.acme.shop.order.OrderServiceImpl#toEntity(PlaceOrderRequest,Customer)"
+     ],
+     "module": "order",
+     "name": "OrderServiceImpl",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderStatus": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/OrderStatus.java",
+     "group": ".",
+     "hash": "cb11f804bd4f296f",
+     "id": "com.acme.shop.order.OrderStatus",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "enum",
+     "layer": "model",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.order.OrderStatus#<init>()",
+      "com.acme.shop.order.OrderStatus#<init>(String)",
+      "com.acme.shop.order.OrderStatus#label()"
+     ],
+     "module": "order",
+     "name": "OrderStatus",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderTimeoutJob": {
+     "annArgs": {},
+     "anns": [
+      "Component",
+      "RequiredArgsConstructor",
+      "Slf4j"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "orderService",
+       "ref": "com.acme.shop.order.OrderService",
+       "type": "OrderService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/OrderTimeoutJob.java",
+     "group": ".",
+     "hash": "792e377a765b1a49",
+     "id": "com.acme.shop.order.OrderTimeoutJob",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "scheduler",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.order.OrderTimeoutJob#cancelUnpaid()"
+     ],
+     "module": "order",
+     "name": "OrderTimeoutJob",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.OrderValidator": {
+     "annArgs": {},
+     "anns": [
+      "Component"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/OrderValidator.java",
+     "group": ".",
+     "hash": "4855028dbb2f7f3f",
+     "id": "com.acme.shop.order.OrderValidator",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "component",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)"
+     ],
+     "module": "order",
+     "name": "OrderValidator",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.PaymentFailedException": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": "RuntimeException",
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/PaymentFailedException.java",
+     "group": ".",
+     "hash": "73efa646b0fbb300",
+     "id": "com.acme.shop.order.PaymentFailedException",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "exception",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.order.PaymentFailedException#<init>(String)"
+     ],
+     "module": "order",
+     "name": "PaymentFailedException",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.PlaceOrderRequest": {
+     "annArgs": {},
+     "anns": [
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "customerId",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "items",
+       "ref": null,
+       "type": "List<OrderItem>"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/order/PlaceOrderRequest.java",
+     "group": ".",
+     "hash": "f75eac7558fe5a0e",
+     "id": "com.acme.shop.order.PlaceOrderRequest",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "model",
+     "line": 3,
+     "methods": [],
+     "module": "order",
+     "name": "PlaceOrderRequest",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.order.PriceCalculator": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/order/PriceCalculator.java",
+     "group": ".",
+     "hash": "b8c081c31f60f29f",
+     "id": "com.acme.shop.order.PriceCalculator",
+     "implementedBy": [
+      "com.acme.shop.order.DefaultPriceCalculator"
+     ],
+     "implements": [],
+     "kind": "interface",
+     "layer": "other",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.order.PriceCalculator#total(List)"
+     ],
+     "module": "order",
+     "name": "PriceCalculator",
+     "pkg": "com.acme.shop.order",
+     "primary": false
+    },
+    "com.acme.shop.payment.FraudCheckService": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "paymentRepository",
+       "ref": "com.acme.shop.payment.PaymentRepository",
+       "type": "PaymentRepository"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/FraudCheckService.java",
+     "group": ".",
+     "hash": "dfe571b305bc9b89",
+     "id": "com.acme.shop.payment.FraudCheckService",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "service",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.payment.FraudCheckService#record(Long,BigDecimal)",
+      "com.acme.shop.payment.FraudCheckService#flag(Long)"
+     ],
+     "module": "payment",
+     "name": "FraudCheckService",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.Payment": {
+     "annArgs": {},
+     "anns": [
+      "Entity",
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "id",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "customerId",
+       "ref": null,
+       "type": "Long"
+      },
+      {
+       "name": "amount",
+       "ref": null,
+       "type": "BigDecimal"
+      },
+      {
+       "name": "gatewayId",
+       "ref": null,
+       "type": "String"
+      },
+      {
+       "name": "status",
+       "ref": null,
+       "type": "String"
+      },
+      {
+       "name": "refunded",
+       "ref": null,
+       "type": "boolean"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/Payment.java",
+     "group": ".",
+     "hash": "66f7407341f01204",
+     "id": "com.acme.shop.payment.Payment",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "entity",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.payment.Payment#of(Long,BigDecimal,PaymentResult)"
+     ],
+     "module": "payment",
+     "name": "Payment",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.PaymentController": {
+     "annArgs": {
+      "RequestMapping": "\"/api/payments\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "paymentService",
+       "ref": "com.acme.shop.payment.PaymentService",
+       "type": "PaymentService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/PaymentController.java",
+     "group": ".",
+     "hash": "022711f58ff25b86",
+     "id": "com.acme.shop.payment.PaymentController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 5,
+     "methods": [
+      "com.acme.shop.payment.PaymentController#webhook(WebhookPayload)",
+      "com.acme.shop.payment.PaymentController#refund(String)"
+     ],
+     "module": "payment",
+     "name": "PaymentController",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.PaymentGatewayClient": {
+     "annArgs": {},
+     "anns": [
+      "Component"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "restTemplate",
+       "ref": null,
+       "type": "RestTemplate"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/PaymentGatewayClient.java",
+     "group": ".",
+     "hash": "7a5a8e4ba09cb778",
+     "id": "com.acme.shop.payment.PaymentGatewayClient",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "client",
+     "line": 3,
+     "methods": [
+      "com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)",
+      "com.acme.shop.payment.PaymentGatewayClient#refund(String)",
+      "com.acme.shop.payment.PaymentGatewayClient#dailyReport(LocalDate)"
+     ],
+     "module": "payment",
+     "name": "PaymentGatewayClient",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.PaymentRepository": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "src/main/java/com/acme/shop/payment/PaymentRepository.java",
+     "group": ".",
+     "hash": "fe7d6d410132b902",
+     "id": "com.acme.shop.payment.PaymentRepository",
+     "implementedBy": [],
+     "implements": [
+      "JpaRepository<Payment, Long>"
+     ],
+     "kind": "interface",
+     "layer": "repository",
+     "line": 2,
+     "methods": [
+      "com.acme.shop.payment.PaymentRepository#findByGatewayId(String)",
+      "com.acme.shop.payment.PaymentRepository#existsByGatewayId(String)",
+      "com.acme.shop.payment.PaymentRepository#save(*)"
+     ],
+     "module": "payment",
+     "name": "PaymentRepository",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.PaymentResult": {
+     "annArgs": {},
+     "anns": [
+      "Data"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "success",
+       "ref": null,
+       "type": "boolean"
+      },
+      {
+       "name": "reason",
+       "ref": null,
+       "type": "String"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/PaymentResult.java",
+     "group": ".",
+     "hash": "b16cd7c6ddcaa1c7",
+     "id": "com.acme.shop.payment.PaymentResult",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "model",
+     "line": 2,
+     "methods": [],
+     "module": "payment",
+     "name": "PaymentResult",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.PaymentService": {
+     "annArgs": {},
+     "anns": [
+      "Service",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "gatewayClient",
+       "ref": "com.acme.shop.payment.PaymentGatewayClient",
+       "type": "PaymentGatewayClient"
+      },
+      {
+       "name": "paymentRepository",
+       "ref": "com.acme.shop.payment.PaymentRepository",
+       "type": "PaymentRepository"
+      },
+      {
+       "name": "fraudCheckService",
+       "ref": "com.acme.shop.payment.FraudCheckService",
+       "type": "FraudCheckService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/PaymentService.java",
+     "group": ".",
+     "hash": "773b3b51274c94c4",
+     "id": "com.acme.shop.payment.PaymentService",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "service",
+     "line": 6,
+     "methods": [
+      "com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)",
+      "com.acme.shop.payment.PaymentService#refund(String)",
+      "com.acme.shop.payment.PaymentService#reconcile(LocalDate)",
+      "com.acme.shop.payment.PaymentService#handleWebhook(WebhookPayload)"
+     ],
+     "module": "payment",
+     "name": "PaymentService",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    },
+    "com.acme.shop.payment.ReconciliationJob": {
+     "annArgs": {},
+     "anns": [
+      "Component",
+      "RequiredArgsConstructor"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "paymentService",
+       "ref": "com.acme.shop.payment.PaymentService",
+       "type": "PaymentService"
+      }
+     ],
+     "file": "src/main/java/com/acme/shop/payment/ReconciliationJob.java",
+     "group": ".",
+     "hash": "0e619da135855009",
+     "id": "com.acme.shop.payment.ReconciliationJob",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "scheduler",
+     "line": 4,
+     "methods": [
+      "com.acme.shop.payment.ReconciliationJob#run()"
+     ],
+     "module": "payment",
+     "name": "ReconciliationJob",
+     "pkg": "com.acme.shop.payment",
+     "primary": false
+    }
+   },
+   "meta": {
+    "apps": [
+     "com.acme.shop.ShopApplication"
+    ],
+    "basePackages": {
+     ".": "com.acme.shop"
+    },
+    "buildTool": "Maven",
+    "counts": {
+     "app": 1,
+     "aspect": 1,
+     "client": 6,
+     "component": 2,
+     "config": 2,
+     "controller": 4,
+     "entity": 5,
+     "errorhandler": 1,
+     "exception": 1,
+     "listener": 1,
+     "model": 7,
+     "other": 1,
+     "repository": 5,
+     "scheduler": 3,
+     "service": 8,
+     "util": 1
+    },
+    "endpoints": 8,
+    "groups": [],
+    "java": "11",
+    "javaFiles": 49,
+    "links": {
+     "aspects": 10,
+     "feign": 0,
+     "messaging": 3
+    },
+    "methods": 78,
+    "modes": {
+     ".": "package"
+    },
+    "namespace": "javax",
+    "parser": 6,
+    "project": "demo-shop",
+    "properties": 3,
+    "reparsed": 49,
+    "root": "<root>",
+    "scannedAt": "<time>",
+    "springBoot": "2.7.18"
+   },
+   "methods": {
+    "com.acme.shop.ShopApplication#main(String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.ShopApplication",
+     "ctor": false,
+     "doc": "",
+     "endLine": 5,
+     "endpoint": null,
+     "ext": [],
+     "hash": "bb7533570d4c661f",
+     "id": "com.acme.shop.ShopApplication#main(String)",
+     "line": 5,
+     "mods": [
+      "public",
+      "static"
+     ],
+     "name": "main",
+     "params": [
+      {
+       "name": "args",
+       "type": "String[]"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public static void main(String[] args){ SpringApplication.run(ShopApplication.class, args); }",
+     "trigger": null
+    },
+    "com.acme.shop.common.AuditAspect#apiCalls()": {
+     "abstract": false,
+     "annArgs": {
+      "Pointcut": "\"execution(public * com.acme.shop..*Controller.*(..))\""
+     },
+     "anns": [
+      "Pointcut"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.common.AuditAspect",
+     "ctor": false,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": null,
+     "ext": [],
+     "hash": "e850f2c92cdf1f46",
+     "id": "com.acme.shop.common.AuditAspect#apiCalls()",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "apiCalls",
+     "params": [],
+     "ret": "void",
+     "snippet": "@Pointcut(\"execution(public * com.acme.shop..*Controller.*(..))\")\npublic void apiCalls() {}",
+     "trigger": null
+    },
+    "com.acme.shop.common.AuditAspect#audit(ProceedingJoinPoint,Audited)": {
+     "abstract": false,
+     "adviceKind": "Around",
+     "advises": 2,
+     "advisesSample": [
+      "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)",
+      "com.acme.shop.payment.PaymentService#refund(String)"
+     ],
+     "annArgs": {
+      "Around": "\"@annotation(audited)\""
+     },
+     "anns": [
+      "Around"
+     ],
+     "calls": [
+      {
+       "line": 16,
+       "to": "com.acme.shop.common.Audited#action()"
+      },
+      {
+       "line": 16,
+       "to": "com.acme.shop.common.AuditAspect#currentUser()"
+      }
+     ],
+     "cls": "com.acme.shop.common.AuditAspect",
+     "ctor": false,
+     "doc": "Writes an audit line for every function marked @Audited, with who did it and how long it took.",
+     "endLine": 18,
+     "endpoint": null,
+     "ext": [],
+     "hash": "805357a16d8e38dc",
+     "id": "com.acme.shop.common.AuditAspect#audit(ProceedingJoinPoint,Audited)",
+     "line": 10,
+     "mods": [
+      "public"
+     ],
+     "name": "audit",
+     "params": [
+      {
+       "name": "pjp",
+       "type": "ProceedingJoinPoint"
+      },
+      {
+       "name": "audited",
+       "type": "Audited"
+      }
+     ],
+     "ret": "Object",
+     "snippet": "@Around(\"@annotation(audited)\")\npublic Object audit(ProceedingJoinPoint pjp, Audited audited) throws Throwable {\n    long start = System.currentTimeMillis();\n    try {\n        return pjp.proceed();\n    } finally {\n        log.info(\"AUDIT {} by {} took {} ms\", audited.action(), currentUser(), System.currentTimeMillis() - start);\n    }\n}",
+     "trigger": null
+    },
+    "com.acme.shop.common.AuditAspect#currentUser()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.common.AuditAspect",
+     "ctor": false,
+     "doc": "",
+     "endLine": 25,
+     "endpoint": null,
+     "ext": [],
+     "hash": "e6cdc77efe0f7f7a",
+     "id": "com.acme.shop.common.AuditAspect#currentUser()",
+     "line": 25,
+     "mods": [
+      "private"
+     ],
+     "name": "currentUser",
+     "params": [],
+     "ret": "String",
+     "snippet": "private String currentUser() { return SecurityContextHolder.getContext().getAuthentication().getName(); }",
+     "trigger": null
+    },
+    "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)": {
+     "abstract": false,
+     "adviceKind": "Before",
+     "advises": 8,
+     "advisesSample": [
+      "com.acme.shop.customer.CustomerController#signup(SignupRequest)",
+      "com.acme.shop.inventory.InventoryController#available(String)",
+      "com.acme.shop.inventory.InventoryController#correct(String,int)",
+      "com.acme.shop.order.OrderController#cancel(Long)",
+      "com.acme.shop.order.OrderController#getOrder(Long)",
+      "com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)",
+      "com.acme.shop.payment.PaymentController#refund(String)",
+      "com.acme.shop.payment.PaymentController#webhook(WebhookPayload)"
+     ],
+     "annArgs": {
+      "Before": "\"apiCalls()\""
+     },
+     "anns": [
+      "Before"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.common.AuditAspect",
+     "ctor": false,
+     "doc": "",
+     "endLine": 23,
+     "endpoint": null,
+     "ext": [],
+     "hash": "96443c2932f2a632",
+     "id": "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)",
+     "line": 20,
+     "mods": [
+      "public"
+     ],
+     "name": "logRequest",
+     "params": [
+      {
+       "name": "jp",
+       "type": "JoinPoint"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Before(\"apiCalls()\")\npublic void logRequest(JoinPoint jp) {\n    log.debug(\"API call {}\", jp.getSignature());\n}",
+     "trigger": null
+    },
+    "com.acme.shop.common.Audited#action()": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.common.Audited",
+     "ctor": false,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "8d5a5bac2f4b00ad",
+     "id": "com.acme.shop.common.Audited#action()",
+     "line": 4,
+     "mods": [],
+     "name": "action",
+     "params": [],
+     "ret": "String",
+     "snippet": "String action();",
+     "trigger": null
+    },
+    "com.acme.shop.common.GlobalExceptionHandler#badRequest(IllegalArgumentException)": {
+     "abstract": false,
+     "annArgs": {
+      "ExceptionHandler": "IllegalArgumentException.class"
+     },
+     "anns": [
+      "ExceptionHandler"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.common.GlobalExceptionHandler",
+     "ctor": false,
+     "doc": "",
+     "endLine": 5,
+     "endpoint": null,
+     "ext": [],
+     "hash": "f9d1b52697255ad6",
+     "id": "com.acme.shop.common.GlobalExceptionHandler#badRequest(IllegalArgumentException)",
+     "line": 4,
+     "mods": [
+      "public"
+     ],
+     "name": "badRequest",
+     "params": [
+      {
+       "name": "e",
+       "type": "IllegalArgumentException"
+      }
+     ],
+     "ret": "ResponseEntity<String>",
+     "snippet": "@ExceptionHandler(IllegalArgumentException.class)\npublic ResponseEntity<String> badRequest(IllegalArgumentException e) { return ResponseEntity.badRequest().body(e.getMessage()); }",
+     "trigger": null
+    },
+    "com.acme.shop.common.KafkaTopics#<init>()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.common.KafkaTopics",
+     "ctor": true,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "0b61668e1c0754d6",
+     "id": "com.acme.shop.common.KafkaTopics#<init>()",
+     "line": 4,
+     "mods": [
+      "private"
+     ],
+     "name": "<init>",
+     "params": [],
+     "ret": "",
+     "snippet": "private KafkaTopics() {}",
+     "trigger": null
+    },
+    "com.acme.shop.config.AppConfig#priceCalculator()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Bean"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.config.AppConfig",
+     "ctor": false,
+     "doc": "",
+     "endLine": 10,
+     "endpoint": null,
+     "ext": [],
+     "hash": "eef65fb158ce4e10",
+     "id": "com.acme.shop.config.AppConfig#priceCalculator()",
+     "line": 9,
+     "mods": [
+      "public"
+     ],
+     "name": "priceCalculator",
+     "params": [],
+     "ret": "PriceCalculator",
+     "snippet": "@Bean\npublic PriceCalculator priceCalculator() { return new DefaultPriceCalculator(BigDecimal.valueOf(0.18)); }",
+     "trigger": null
+    },
+    "com.acme.shop.config.AppConfig#restTemplate()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Bean"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.config.AppConfig",
+     "ctor": false,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": null,
+     "ext": [],
+     "hash": "890097a3f8962749",
+     "id": "com.acme.shop.config.AppConfig#restTemplate()",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "restTemplate",
+     "params": [],
+     "ret": "RestTemplate",
+     "snippet": "@Bean\npublic RestTemplate restTemplate() { return new RestTemplate(); }",
+     "trigger": null
+    },
+    "com.acme.shop.config.SecurityConfig#filterChain(HttpSecurity)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Bean"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.config.SecurityConfig",
+     "ctor": false,
+     "doc": "",
+     "endLine": 8,
+     "endpoint": null,
+     "ext": [],
+     "hash": "7d21359cc1940327",
+     "id": "com.acme.shop.config.SecurityConfig#filterChain(HttpSecurity)",
+     "line": 5,
+     "mods": [
+      "public"
+     ],
+     "name": "filterChain",
+     "params": [
+      {
+       "name": "http",
+       "type": "HttpSecurity"
+      }
+     ],
+     "ret": "SecurityFilterChain",
+     "snippet": "@Bean\npublic SecurityFilterChain filterChain(HttpSecurity http) throws Exception {\n    return http.csrf().disable().authorizeRequests().antMatchers(\"/api/payments/webhook\").permitAll().anyRequest().authenticated().and().build();\n}",
+     "trigger": null
+    },
+    "com.acme.shop.customer.Customer#<init>(String,String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.customer.Customer",
+     "ctor": true,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "d305656bf996b036",
+     "id": "com.acme.shop.customer.Customer#<init>(String,String)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "<init>",
+     "params": [
+      {
+       "name": "n",
+       "type": "String"
+      },
+      {
+       "name": "e",
+       "type": "String"
+      }
+     ],
+     "ret": "",
+     "snippet": "public Customer(String n, String e){ name=n; email=e; }",
+     "trigger": null
+    },
+    "com.acme.shop.customer.CustomerController#signup(SignupRequest)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {},
+     "anns": [
+      "PostMapping",
+      "RequestBody"
+     ],
+     "calls": [
+      {
+       "line": 7,
+       "to": "com.acme.shop.customer.CustomerService#register(SignupRequest)"
+      }
+     ],
+     "cls": "com.acme.shop.customer.CustomerController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": {
+      "path": "/api/customers",
+      "verb": "POST"
+     },
+     "ext": [],
+     "hash": "1c04a25700ddadbb",
+     "id": "com.acme.shop.customer.CustomerController#signup(SignupRequest)",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "signup",
+     "params": [
+      {
+       "name": "req",
+       "type": "SignupRequest"
+      }
+     ],
+     "ret": "Customer",
+     "snippet": "@PostMapping public Customer signup(@RequestBody SignupRequest req) { return customerService.register(req); }",
+     "trigger": null
+    },
+    "com.acme.shop.customer.CustomerRepository#existsByEmail(String)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.customer.CustomerRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "fb881be9a5f5cde7",
+     "id": "com.acme.shop.customer.CustomerRepository#existsByEmail(String)",
+     "line": 2,
+     "mods": [],
+     "name": "existsByEmail",
+     "params": [
+      {
+       "name": "email",
+       "type": "String"
+      }
+     ],
+     "ret": "boolean",
+     "snippet": "boolean existsByEmail(String email);",
+     "trigger": null
+    },
+    "com.acme.shop.customer.CustomerRepository#findById(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.customer.CustomerRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.customer.CustomerRepository#findById(*)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "findById",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.customer.CustomerRepository#save(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.customer.CustomerRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.customer.CustomerRepository#save(*)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "save",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.customer.CustomerService#getCustomer(Long)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 6,
+       "to": "com.acme.shop.customer.CustomerRepository#findById(*)"
+      }
+     ],
+     "cls": "com.acme.shop.customer.CustomerService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 6,
+     "endpoint": null,
+     "ext": [],
+     "hash": "ef2367061335ea06",
+     "id": "com.acme.shop.customer.CustomerService#getCustomer(Long)",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "getCustomer",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      }
+     ],
+     "ret": "Customer",
+     "snippet": "public Customer getCustomer(Long id) { return customerRepository.findById(id).orElseThrow(() -> new CustomerNotFoundException(id)); }",
+     "trigger": null
+    },
+    "com.acme.shop.customer.CustomerService#register(SignupRequest)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 8,
+       "to": "com.acme.shop.customer.CustomerRepository#existsByEmail(String)"
+      },
+      {
+       "line": 9,
+       "to": "com.acme.shop.customer.CustomerRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.customer.CustomerService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 10,
+     "endpoint": null,
+     "ext": [],
+     "hash": "36d60eea5f5cdaf3",
+     "id": "com.acme.shop.customer.CustomerService#register(SignupRequest)",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "register",
+     "params": [
+      {
+       "name": "req",
+       "type": "SignupRequest"
+      }
+     ],
+     "ret": "Customer",
+     "snippet": "public Customer register(SignupRequest req) {\n    if (customerRepository.existsByEmail(req.getEmail())) throw new IllegalStateException(\"Email already used\");\n    return customerRepository.save(new Customer(req.getName(), req.getEmail()));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.InventoryController#available(String)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {
+      "GetMapping": "\"/{sku}\""
+     },
+     "anns": [
+      "GetMapping",
+      "PathVariable"
+     ],
+     "calls": [
+      {
+       "line": 7,
+       "to": "com.acme.shop.inventory.InventoryService#available(String)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.InventoryController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": {
+      "path": "/api/inventory/{sku}",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "2cb75517165014f9",
+     "id": "com.acme.shop.inventory.InventoryController#available(String)",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "available",
+     "params": [
+      {
+       "name": "sku",
+       "type": "String"
+      }
+     ],
+     "ret": "int",
+     "snippet": "@GetMapping(\"/{sku}\")\npublic int available(@PathVariable String sku) { return inventoryService.available(sku); }",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.InventoryController#correct(String,int)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {
+      "RequestMapping": "value = \"/{sku}\", method = RequestMethod.PUT"
+     },
+     "anns": [
+      "RequestMapping",
+      "PathVariable",
+      "RequestParam"
+     ],
+     "calls": [
+      {
+       "line": 9,
+       "to": "com.acme.shop.inventory.InventoryService#applyWarehouseCount(String,int)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.InventoryController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 9,
+     "endpoint": {
+      "path": "/api/inventory/{sku}",
+      "verb": "PUT"
+     },
+     "ext": [],
+     "hash": "3c4a0498c34ea8e9",
+     "id": "com.acme.shop.inventory.InventoryController#correct(String,int)",
+     "line": 8,
+     "mods": [
+      "public"
+     ],
+     "name": "correct",
+     "params": [
+      {
+       "name": "sku",
+       "type": "String"
+      },
+      {
+       "name": "count",
+       "type": "int"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@RequestMapping(value = \"/{sku}\", method = RequestMethod.PUT)\npublic void correct(@PathVariable String sku, @RequestParam int count) { inventoryService.applyWarehouseCount(sku, count); }",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.InventoryService#applyWarehouseCount(String,int)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 22,
+       "to": "com.acme.shop.inventory.StockRepository#findBySku(String)"
+      },
+      {
+       "line": 24,
+       "to": "com.acme.shop.inventory.StockRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.InventoryService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 25,
+     "endpoint": null,
+     "ext": [],
+     "hash": "801700881c9953a0",
+     "id": "com.acme.shop.inventory.InventoryService#applyWarehouseCount(String,int)",
+     "line": 21,
+     "mods": [
+      "public"
+     ],
+     "name": "applyWarehouseCount",
+     "params": [
+      {
+       "name": "sku",
+       "type": "String"
+      },
+      {
+       "name": "count",
+       "type": "int"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void applyWarehouseCount(String sku, int count) {\n    Stock s = stockRepository.findBySku(sku).orElseGet(() -> new Stock(sku));\n    s.setAvailable(count);\n    stockRepository.save(s);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.InventoryService#available(String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 20,
+       "to": "com.acme.shop.inventory.StockRepository#findBySku(String)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.InventoryService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 20,
+     "endpoint": null,
+     "ext": [],
+     "hash": "9bd4a0f35a0f02f8",
+     "id": "com.acme.shop.inventory.InventoryService#available(String)",
+     "line": 20,
+     "mods": [
+      "public"
+     ],
+     "name": "available",
+     "params": [
+      {
+       "name": "sku",
+       "type": "String"
+      }
+     ],
+     "ret": "int",
+     "snippet": "public int available(String sku) { return stockRepository.findBySku(sku).map(Stock::getAvailable).orElse(0); }",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.InventoryService#release(List)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Transactional"
+     ],
+     "calls": [
+      {
+       "line": 18,
+       "to": "com.acme.shop.inventory.StockRepository#findBySku(String)"
+      },
+      {
+       "line": 18,
+       "to": "com.acme.shop.inventory.StockRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.InventoryService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 19,
+     "endpoint": null,
+     "ext": [],
+     "hash": "6c5c67e159369755",
+     "id": "com.acme.shop.inventory.InventoryService#release(List)",
+     "line": 16,
+     "mods": [
+      "public"
+     ],
+     "name": "release",
+     "params": [
+      {
+       "name": "items",
+       "type": "List<OrderItem>"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Transactional\npublic void release(List<OrderItem> items) {\n    items.forEach(item -> stockRepository.findBySku(item.getSku()).ifPresent(s -> { s.setAvailable(s.getAvailable() + item.getQuantity()); stockRepository.save(s); }));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.InventoryService#reserve(List)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Transactional"
+     ],
+     "calls": [
+      {
+       "line": 10,
+       "to": "com.acme.shop.inventory.StockRepository#findBySku(String)"
+      },
+      {
+       "line": 13,
+       "to": "com.acme.shop.inventory.StockRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.InventoryService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 15,
+     "endpoint": null,
+     "ext": [],
+     "hash": "f02850c79edb8cf6",
+     "id": "com.acme.shop.inventory.InventoryService#reserve(List)",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "reserve",
+     "params": [
+      {
+       "name": "items",
+       "type": "List<OrderItem>"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Transactional\npublic void reserve(List<OrderItem> items) {\n    for (OrderItem item : items) {\n        Stock s = stockRepository.findBySku(item.getSku()).orElseThrow(() -> new OutOfStockException(item.getSku()));\n        if (s.getAvailable() < item.getQuantity()) throw new OutOfStockException(item.getSku());\n        s.setAvailable(s.getAvailable() - item.getQuantity());\n        stockRepository.save(s);\n    }\n}",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.Stock#<init>(String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.inventory.Stock",
+     "ctor": true,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "2098ff55e89255ef",
+     "id": "com.acme.shop.inventory.Stock#<init>(String)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "<init>",
+     "params": [
+      {
+       "name": "sku",
+       "type": "String"
+      }
+     ],
+     "ret": "",
+     "snippet": "public Stock(String sku){ this.sku = sku; }",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.StockRepository#findBySku(String)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.inventory.StockRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 3,
+     "endpoint": null,
+     "ext": [],
+     "hash": "d5ce69b2d24be9c7",
+     "id": "com.acme.shop.inventory.StockRepository#findBySku(String)",
+     "line": 3,
+     "mods": [],
+     "name": "findBySku",
+     "params": [
+      {
+       "name": "sku",
+       "type": "String"
+      }
+     ],
+     "ret": "Optional<Stock>",
+     "snippet": "Optional<Stock> findBySku(String sku);",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.StockRepository#save(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.inventory.StockRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.inventory.StockRepository#save(*)",
+     "line": 3,
+     "mods": [
+      "public"
+     ],
+     "name": "save",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.WarehouseClient#allStock()": {
+     "abstract": true,
+     "annArgs": {
+      "GetMapping": "\"/stock\""
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.inventory.WarehouseClient",
+     "ctor": false,
+     "doc": "",
+     "endLine": 5,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "GET /stock",
+       "kind": "http",
+       "line": 4,
+       "target": "${warehouse.url}",
+       "type": "Feign"
+      }
+     ],
+     "hash": "3cc32733bb9977f3",
+     "id": "com.acme.shop.inventory.WarehouseClient#allStock()",
+     "line": 4,
+     "mods": [],
+     "name": "allStock",
+     "outbound": {
+      "path": "/stock",
+      "verb": "GET"
+     },
+     "params": [],
+     "ret": "List<WarehouseStock>",
+     "snippet": "@GetMapping(\"/stock\")\nList<WarehouseStock> allStock();",
+     "trigger": null
+    },
+    "com.acme.shop.inventory.WarehouseSyncJob#sync()": {
+     "abstract": false,
+     "annArgs": {
+      "Scheduled": "cron = \"0 0 * * * *\""
+     },
+     "anns": [
+      "Scheduled"
+     ],
+     "calls": [
+      {
+       "line": 9,
+       "to": "com.acme.shop.inventory.WarehouseClient#allStock()"
+      },
+      {
+       "line": 10,
+       "to": "com.acme.shop.inventory.InventoryService#applyWarehouseCount(String,int)"
+      }
+     ],
+     "cls": "com.acme.shop.inventory.WarehouseSyncJob",
+     "ctor": false,
+     "doc": "",
+     "endLine": 12,
+     "endpoint": null,
+     "ext": [],
+     "hash": "61c6b74ab982ae1d",
+     "id": "com.acme.shop.inventory.WarehouseSyncJob#sync()",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "sync",
+     "params": [],
+     "ret": "void",
+     "snippet": "@Scheduled(cron = \"0 0 * * * *\")\npublic void sync() {\n    for (WarehouseStock w : warehouseClient.allStock()) {\n        inventoryService.applyWarehouseCount(w.getSku(), w.getCount());\n    }\n}",
+     "trigger": {
+      "detail": "cron = 0 0 * * * *",
+      "kind": "scheduled"
+     }
+    },
+    "com.acme.shop.loyalty.LoyaltyAccount#<init>(Long)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.loyalty.LoyaltyAccount",
+     "ctor": true,
+     "doc": "",
+     "endLine": 3,
+     "endpoint": null,
+     "ext": [],
+     "hash": "6eb88c8dc991eb12",
+     "id": "com.acme.shop.loyalty.LoyaltyAccount#<init>(Long)",
+     "line": 3,
+     "mods": [
+      "public"
+     ],
+     "name": "<init>",
+     "params": [
+      {
+       "name": "c",
+       "type": "Long"
+      }
+     ],
+     "ret": "",
+     "snippet": "public LoyaltyAccount(Long c){ customerId = c; }",
+     "trigger": null
+    },
+    "com.acme.shop.loyalty.LoyaltyAccountRepository#findByCustomerId(Long)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.loyalty.LoyaltyAccountRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "89d41f90eca3246b",
+     "id": "com.acme.shop.loyalty.LoyaltyAccountRepository#findByCustomerId(Long)",
+     "line": 2,
+     "mods": [],
+     "name": "findByCustomerId",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      }
+     ],
+     "ret": "Optional<LoyaltyAccount>",
+     "snippet": "Optional<LoyaltyAccount> findByCustomerId(Long customerId);",
+     "trigger": null
+    },
+    "com.acme.shop.loyalty.LoyaltyAccountRepository#save(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.loyalty.LoyaltyAccountRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.loyalty.LoyaltyAccountRepository#save(*)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "save",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.loyalty.LoyaltyService#addPoints(Long,int)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Transactional"
+     ],
+     "calls": [
+      {
+       "line": 15,
+       "to": "com.acme.shop.loyalty.LoyaltyAccountRepository#findByCustomerId(Long)"
+      },
+      {
+       "line": 17,
+       "to": "com.acme.shop.loyalty.LoyaltyAccountRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.loyalty.LoyaltyService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 18,
+     "endpoint": null,
+     "ext": [],
+     "hash": "612d5ee4513ee47b",
+     "id": "com.acme.shop.loyalty.LoyaltyService#addPoints(Long,int)",
+     "line": 13,
+     "mods": [
+      "public"
+     ],
+     "name": "addPoints",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      },
+      {
+       "name": "points",
+       "type": "int"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Transactional\npublic void addPoints(Long customerId, int points) {\n    LoyaltyAccount acc = accountRepository.findByCustomerId(customerId).orElseGet(() -> new LoyaltyAccount(customerId));\n    acc.setPoints(acc.getPoints() + points);\n    accountRepository.save(acc);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.loyalty.LoyaltyService#onOrderPlaced(OrderPlacedEvent)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "EventListener"
+     ],
+     "calls": [
+      {
+       "line": 10,
+       "selfCall": [
+        "Transactional"
+       ],
+       "to": "com.acme.shop.loyalty.LoyaltyService#addPoints(Long,int)"
+      }
+     ],
+     "cls": "com.acme.shop.loyalty.LoyaltyService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 11,
+     "endpoint": null,
+     "ext": [],
+     "hash": "36efed0120402c19",
+     "id": "com.acme.shop.loyalty.LoyaltyService#onOrderPlaced(OrderPlacedEvent)",
+     "line": 8,
+     "mods": [
+      "public"
+     ],
+     "name": "onOrderPlaced",
+     "params": [
+      {
+       "name": "event",
+       "type": "OrderPlacedEvent"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@EventListener\npublic void onOrderPlaced(OrderPlacedEvent event) {\n    addPoints(event.customerId(), event.total().intValue() / 100);\n}",
+     "trigger": {
+      "detail": "OrderPlacedEvent",
+      "kind": "event"
+     }
+    },
+    "com.acme.shop.notification.EmailSender#send(String,String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Override"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.notification.EmailSender",
+     "ctor": false,
+     "doc": "",
+     "endLine": 10,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "send",
+       "kind": "mail",
+       "line": 9,
+       "target": null,
+       "type": "JavaMailSender"
+      }
+     ],
+     "hash": "4ee34b0db82323a6",
+     "id": "com.acme.shop.notification.EmailSender#send(String,String)",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "send",
+     "params": [
+      {
+       "name": "to",
+       "type": "String"
+      },
+      {
+       "name": "message",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Override\npublic void send(String to, String message) {\n    SimpleMailMessage m = new SimpleMailMessage(); m.setTo(to); m.setSubject(message);\n    mailSender.send(m);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.notification.NotificationSender#send(String,String)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.notification.NotificationSender",
+     "ctor": false,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "419c766a548cccac",
+     "id": "com.acme.shop.notification.NotificationSender#send(String,String)",
+     "line": 2,
+     "mods": [],
+     "name": "send",
+     "params": [
+      {
+       "name": "to",
+       "type": "String"
+      },
+      {
+       "name": "message",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "void send(String to, String message);",
+     "trigger": null
+    },
+    "com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 14,
+       "to": "com.acme.shop.customer.CustomerService#getCustomer(Long)"
+      },
+      {
+       "line": 15,
+       "to": "com.acme.shop.notification.SmsSender#send(String,String)"
+      }
+     ],
+     "cls": "com.acme.shop.notification.NotificationService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 16,
+     "endpoint": null,
+     "ext": [],
+     "hash": "2580c63a8aaf8c45",
+     "id": "com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)",
+     "line": 13,
+     "mods": [
+      "public"
+     ],
+     "name": "sendCancellation",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      },
+      {
+       "name": "orderId",
+       "type": "Long"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void sendCancellation(Long customerId, Long orderId) {\n    Customer c = customerService.getCustomer(customerId);\n    smsChannel.send(c.getPhone(), \"Order \" + orderId + \" cancelled\");\n}",
+     "trigger": null
+    },
+    "com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 10,
+       "to": "com.acme.shop.customer.CustomerService#getCustomer(Long)"
+      },
+      {
+       "line": 11,
+       "to": "com.acme.shop.notification.EmailSender#send(String,String)"
+      }
+     ],
+     "cls": "com.acme.shop.notification.NotificationService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 12,
+     "endpoint": null,
+     "ext": [],
+     "hash": "09dc4b8c4ba7c411",
+     "id": "com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)",
+     "line": 9,
+     "mods": [
+      "public"
+     ],
+     "name": "sendOrderConfirmation",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      },
+      {
+       "name": "orderId",
+       "type": "Long"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void sendOrderConfirmation(Long customerId, Long orderId) {\n    Customer c = customerService.getCustomer(customerId);\n    emailChannel.send(c.getEmail(), \"Order \" + orderId + \" confirmed\");\n}",
+     "trigger": null
+    },
+    "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)": {
+     "abstract": false,
+     "annArgs": {
+      "KafkaListener": "topics = \"${app.kafka.order-topic}\", groupId = \"notifications\""
+     },
+     "anns": [
+      "KafkaListener"
+     ],
+     "calls": [
+      {
+       "line": 10,
+       "to": "com.acme.shop.notification.NotificationService#sendOrderConfirmation(Long,Long)"
+      },
+      {
+       "line": 11,
+       "to": "com.acme.shop.notification.NotificationService#sendCancellation(Long,Long)"
+      }
+     ],
+     "cls": "com.acme.shop.notification.OrderEventListener",
+     "ctor": false,
+     "doc": "",
+     "endLine": 14,
+     "endpoint": null,
+     "ext": [],
+     "hash": "45e5263bd8f9b870",
+     "id": "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "onOrderEvent",
+     "params": [
+      {
+       "name": "event",
+       "type": "OrderEvent"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@KafkaListener(topics = \"${app.kafka.order-topic}\", groupId = \"notifications\")\npublic void onOrderEvent(OrderEvent event) {\n    switch (event.type()) {\n        case \"PLACED\": notificationService.sendOrderConfirmation(event.customerId(), event.orderId()); break;\n        case \"CANCELLED\": notificationService.sendCancellation(event.customerId(), event.orderId()); break;\n        default: break;\n    }\n}",
+     "trigger": {
+      "detail": "order-events (${app.kafka.order-topic})",
+      "kind": "kafka"
+     }
+    },
+    "com.acme.shop.notification.SmsSender#send(String,String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Override"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.notification.SmsSender",
+     "ctor": false,
+     "doc": "",
+     "endLine": 9,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "postForObject",
+       "kind": "http",
+       "line": 8,
+       "target": "https://api.twilio.com/2010-04-01/Messages.json",
+       "type": "RestTemplate"
+      }
+     ],
+     "hash": "4c6734b7fa9025c4",
+     "id": "com.acme.shop.notification.SmsSender#send(String,String)",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "send",
+     "params": [
+      {
+       "name": "to",
+       "type": "String"
+      },
+      {
+       "name": "message",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Override\npublic void send(String to, String message) {\n    restTemplate.postForObject(\"https://api.twilio.com/2010-04-01/Messages.json\", new SmsRequest(to, message), Void.class);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.DefaultPriceCalculator#<init>(BigDecimal)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.DefaultPriceCalculator",
+     "ctor": true,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "1dac931833a05209",
+     "id": "com.acme.shop.order.DefaultPriceCalculator#<init>(BigDecimal)",
+     "line": 4,
+     "mods": [
+      "public"
+     ],
+     "name": "<init>",
+     "params": [
+      {
+       "name": "taxRate",
+       "type": "BigDecimal"
+      }
+     ],
+     "ret": "",
+     "snippet": "public DefaultPriceCalculator(BigDecimal taxRate) { this.taxRate = taxRate; }",
+     "trigger": null
+    },
+    "com.acme.shop.order.DefaultPriceCalculator#total(List)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Override"
+     ],
+     "calls": [],
+     "cls": "com.acme.shop.order.DefaultPriceCalculator",
+     "ctor": false,
+     "doc": "",
+     "endLine": 9,
+     "endpoint": null,
+     "ext": [],
+     "hash": "9d919d8a8c2db230",
+     "id": "com.acme.shop.order.DefaultPriceCalculator#total(List)",
+     "line": 5,
+     "mods": [
+      "public"
+     ],
+     "name": "total",
+     "params": [
+      {
+       "name": "items",
+       "type": "List<OrderItem>"
+      }
+     ],
+     "ret": "BigDecimal",
+     "snippet": "@Override\npublic BigDecimal total(List<OrderItem> items) {\n    BigDecimal net = items.stream().map(i -> i.getPrice().multiply(BigDecimal.valueOf(i.getQuantity()))).reduce(BigDecimal.ZERO, BigDecimal::add);\n    return net.add(net.multiply(taxRate));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderController#cancel(Long)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {
+      "PathVariable": "\"id\"",
+      "PreAuthorize": "\"hasRole('CUSTOMER')\"",
+      "PutMapping": "value = \"/{id}/cancel\""
+     },
+     "anns": [
+      "PutMapping",
+      "PreAuthorize",
+      "PathVariable"
+     ],
+     "calls": [
+      {
+       "line": 25,
+       "to": "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 26,
+     "endpoint": {
+      "path": "/api/orders/{id}/cancel",
+      "verb": "PUT"
+     },
+     "ext": [],
+     "hash": "5554a6191e1e68ad",
+     "id": "com.acme.shop.order.OrderController#cancel(Long)",
+     "line": 22,
+     "mods": [
+      "public"
+     ],
+     "name": "cancel",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@PutMapping(value = \"/{id}/cancel\")\n@PreAuthorize(\"hasRole('CUSTOMER')\")\npublic void cancel(@PathVariable(\"id\") Long id) {\n    orderService.cancelOrder(id, \"Cancelled by customer\");\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderController#getOrder(Long)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {
+      "GetMapping": "\"/{id}\""
+     },
+     "anns": [
+      "GetMapping",
+      "PathVariable"
+     ],
+     "calls": [
+      {
+       "line": 19,
+       "to": "com.acme.shop.order.OrderResponse#from(Order)"
+      },
+      {
+       "line": 19,
+       "to": "com.acme.shop.order.OrderServiceImpl#getOrder(Long)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 20,
+     "endpoint": {
+      "path": "/api/orders/{id}",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "5826567da333f4bf",
+     "id": "com.acme.shop.order.OrderController#getOrder(Long)",
+     "line": 17,
+     "mods": [
+      "public"
+     ],
+     "name": "getOrder",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      }
+     ],
+     "ret": "OrderResponse",
+     "snippet": "@GetMapping(\"/{id}\")\npublic OrderResponse getOrder(@PathVariable Long id) {\n    return OrderResponse.from(orderService.getOrder(id));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {},
+     "anns": [
+      "PostMapping",
+      "Valid",
+      "RequestBody"
+     ],
+     "calls": [
+      {
+       "line": 13,
+       "to": "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)"
+      },
+      {
+       "line": 14,
+       "to": "com.acme.shop.order.OrderResponse#from(Order)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderController",
+     "ctor": false,
+     "doc": "Places a new order for the logged-in customer.",
+     "endLine": 15,
+     "endpoint": {
+      "path": "/api/orders",
+      "verb": "POST"
+     },
+     "ext": [],
+     "hash": "959b52edd079120c",
+     "id": "com.acme.shop.order.OrderController#placeOrder(PlaceOrderRequest)",
+     "line": 11,
+     "mods": [
+      "public"
+     ],
+     "name": "placeOrder",
+     "params": [
+      {
+       "name": "request",
+       "type": "PlaceOrderRequest"
+      }
+     ],
+     "ret": "ResponseEntity<OrderResponse>",
+     "snippet": "@PostMapping\npublic ResponseEntity<OrderResponse> placeOrder(@Valid @RequestBody PlaceOrderRequest request) {\n    Order order = orderService.placeOrder(request);\n    return ResponseEntity.ok(OrderResponse.from(order));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderEventPublisher#orderCancelled(Order,String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 11,
+       "to": "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)",
+       "topic": "order-events",
+       "via": "kafka"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderEventPublisher",
+     "ctor": false,
+     "doc": "",
+     "endLine": 12,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "send",
+       "kind": "kafka",
+       "line": 11,
+       "linked": true,
+       "target": "order-events",
+       "type": "KafkaTemplate"
+      }
+     ],
+     "hash": "2122b3cd2f68f467",
+     "id": "com.acme.shop.order.OrderEventPublisher#orderCancelled(Order,String)",
+     "line": 10,
+     "mods": [
+      "public"
+     ],
+     "name": "orderCancelled",
+     "params": [
+      {
+       "name": "order",
+       "type": "Order"
+      },
+      {
+       "name": "reason",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void orderCancelled(Order order, String reason) {\n    kafkaTemplate.send(KafkaTopics.ORDER_EVENTS, new OrderEvent(\"CANCELLED\", order.getId(), order.getCustomerId()));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 8,
+       "to": "com.acme.shop.notification.OrderEventListener#onOrderEvent(OrderEvent)",
+       "topic": "order-events",
+       "via": "kafka"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderEventPublisher",
+     "ctor": false,
+     "doc": "",
+     "endLine": 9,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "send",
+       "kind": "kafka",
+       "line": 8,
+       "linked": true,
+       "target": "order-events",
+       "type": "KafkaTemplate"
+      }
+     ],
+     "hash": "ab13cf53e3d3c815",
+     "id": "com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "orderPlaced",
+     "params": [
+      {
+       "name": "order",
+       "type": "Order"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void orderPlaced(Order order) {\n    kafkaTemplate.send(KafkaTopics.ORDER_EVENTS, new OrderEvent(\"PLACED\", order.getId(), order.getCustomerId()));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderRepository#findByCustomerIdOrderByCreatedAtDesc(Long)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "56e3ac2d6479e6b5",
+     "id": "com.acme.shop.order.OrderRepository#findByCustomerIdOrderByCreatedAtDesc(Long)",
+     "line": 4,
+     "mods": [],
+     "name": "findByCustomerIdOrderByCreatedAtDesc",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      }
+     ],
+     "ret": "List<Order>",
+     "snippet": "List<Order> findByCustomerIdOrderByCreatedAtDesc(Long customerId);",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderRepository#findById(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.order.OrderRepository#findById(*)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "findById",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderRepository#findByStatusAndCreatedAtBefore(OrderStatus,LocalDateTime)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 3,
+     "endpoint": null,
+     "ext": [],
+     "hash": "cc8e4e1bc22b7dc1",
+     "id": "com.acme.shop.order.OrderRepository#findByStatusAndCreatedAtBefore(OrderStatus,LocalDateTime)",
+     "line": 3,
+     "mods": [],
+     "name": "findByStatusAndCreatedAtBefore",
+     "params": [
+      {
+       "name": "status",
+       "type": "OrderStatus"
+      },
+      {
+       "name": "before",
+       "type": "LocalDateTime"
+      }
+     ],
+     "ret": "List<Order>",
+     "snippet": "List<Order> findByStatusAndCreatedAtBefore(OrderStatus status, LocalDateTime before);",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderRepository#save(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.order.OrderRepository#save(*)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "save",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderResponse#from(Order)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderResponse",
+     "ctor": false,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "9bedb65c984cb668",
+     "id": "com.acme.shop.order.OrderResponse#from(Order)",
+     "line": 4,
+     "mods": [
+      "public",
+      "static"
+     ],
+     "name": "from",
+     "params": [
+      {
+       "name": "o",
+       "type": "Order"
+      }
+     ],
+     "ret": "OrderResponse",
+     "snippet": "public static OrderResponse from(Order o){ return OrderResponse.builder().id(o.getId()).status(o.getStatus().name()).build(); }",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderService#cancelOrder(Long,String)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 5,
+     "endpoint": null,
+     "ext": [],
+     "hash": "9107af3f1f5f54b9",
+     "id": "com.acme.shop.order.OrderService#cancelOrder(Long,String)",
+     "line": 5,
+     "mods": [],
+     "name": "cancelOrder",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      },
+      {
+       "name": "reason",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "void cancelOrder(Long id, String reason);",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderService#cancelUnpaidOrders()": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 6,
+     "endpoint": null,
+     "ext": [],
+     "hash": "a8a2d5fb6d0a67c6",
+     "id": "com.acme.shop.order.OrderService#cancelUnpaidOrders()",
+     "line": 6,
+     "mods": [],
+     "name": "cancelUnpaidOrders",
+     "params": [],
+     "ret": "int",
+     "snippet": "int cancelUnpaidOrders();",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderService#getOrder(Long)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "023a0327a908328a",
+     "id": "com.acme.shop.order.OrderService#getOrder(Long)",
+     "line": 4,
+     "mods": [],
+     "name": "getOrder",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      }
+     ],
+     "ret": "Order",
+     "snippet": "Order getOrder(Long id);",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderService#placeOrder(PlaceOrderRequest)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 3,
+     "endpoint": null,
+     "ext": [],
+     "hash": "d459943fb3a11edc",
+     "id": "com.acme.shop.order.OrderService#placeOrder(PlaceOrderRequest)",
+     "line": 3,
+     "mods": [],
+     "name": "placeOrder",
+     "params": [
+      {
+       "name": "request",
+       "type": "PlaceOrderRequest"
+      }
+     ],
+     "ret": "Order",
+     "snippet": "Order placeOrder(PlaceOrderRequest request);",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderServiceImpl#calculateTotal(PlaceOrderRequest)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 67,
+       "to": "com.acme.shop.order.DefaultPriceCalculator#total(List)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderServiceImpl",
+     "ctor": false,
+     "doc": "",
+     "endLine": 68,
+     "endpoint": null,
+     "ext": [],
+     "hash": "6055b729e7b4ab71",
+     "id": "com.acme.shop.order.OrderServiceImpl#calculateTotal(PlaceOrderRequest)",
+     "line": 66,
+     "mods": [
+      "private"
+     ],
+     "name": "calculateTotal",
+     "params": [
+      {
+       "name": "request",
+       "type": "PlaceOrderRequest"
+      }
+     ],
+     "ret": "BigDecimal",
+     "snippet": "private BigDecimal calculateTotal(PlaceOrderRequest request) {\n    return priceCalculator.total(request.getItems());\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#audit(ProceedingJoinPoint,Audited)"
+     ],
+     "annArgs": {
+      "Audited": "action = \"CANCEL_ORDER\""
+     },
+     "anns": [
+      "Override",
+      "Transactional",
+      "Audited"
+     ],
+     "calls": [
+      {
+       "line": 49,
+       "to": "com.acme.shop.order.OrderServiceImpl#getOrder(Long)"
+      },
+      {
+       "line": 51,
+       "to": "com.acme.shop.payment.PaymentService#refund(String)"
+      },
+      {
+       "line": 53,
+       "to": "com.acme.shop.inventory.InventoryService#release(List)"
+      },
+      {
+       "line": 55,
+       "to": "com.acme.shop.order.OrderRepository#save(*)"
+      },
+      {
+       "line": 56,
+       "to": "com.acme.shop.order.OrderEventPublisher#orderCancelled(Order,String)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderServiceImpl",
+     "ctor": false,
+     "doc": "",
+     "endLine": 57,
+     "endpoint": null,
+     "ext": [],
+     "hash": "2cc35abd228b94f9",
+     "id": "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)",
+     "line": 45,
+     "mods": [
+      "public"
+     ],
+     "name": "cancelOrder",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      },
+      {
+       "name": "reason",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Override\n@Transactional\n@Audited(action = \"CANCEL_ORDER\")\npublic void cancelOrder(Long id, String reason) {\n    Order order = getOrder(id);\n    if (order.getStatus() == OrderStatus.PAID) {\n        paymentService.refund(order.getPaymentId());\n    }\n    inventoryService.release(order.getItems());\n    order.setStatus(OrderStatus.CANCELLED);\n    orderRepository.save(order);\n    eventPublisher.orderCancelled(order, reason);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Override"
+     ],
+     "calls": [
+      {
+       "line": 61,
+       "to": "com.acme.shop.order.OrderRepository#findByStatusAndCreatedAtBefore(OrderStatus,LocalDateTime)"
+      },
+      {
+       "line": 62,
+       "selfCall": [
+        "Transactional",
+        "aspect"
+       ],
+       "to": "com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderServiceImpl",
+     "ctor": false,
+     "doc": "",
+     "endLine": 64,
+     "endpoint": null,
+     "ext": [],
+     "hash": "1fbd7f5af5bddd66",
+     "id": "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()",
+     "line": 59,
+     "mods": [
+      "public"
+     ],
+     "name": "cancelUnpaidOrders",
+     "params": [],
+     "ret": "int",
+     "snippet": "@Override\npublic int cancelUnpaidOrders() {\n    List<Order> stale = orderRepository.findByStatusAndCreatedAtBefore(OrderStatus.PENDING_PAYMENT, LocalDateTime.now().minusMinutes(30));\n    stale.forEach(o -> cancelOrder(o.getId(), \"Not paid within 30 minutes\"));\n    return stale.size();\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderServiceImpl#getOrder(Long)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Override"
+     ],
+     "calls": [
+      {
+       "line": 42,
+       "to": "com.acme.shop.order.OrderRepository#findById(*)"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderServiceImpl",
+     "ctor": false,
+     "doc": "",
+     "endLine": 43,
+     "endpoint": null,
+     "ext": [],
+     "hash": "7439d8c2ad080cae",
+     "id": "com.acme.shop.order.OrderServiceImpl#getOrder(Long)",
+     "line": 40,
+     "mods": [
+      "public"
+     ],
+     "name": "getOrder",
+     "params": [
+      {
+       "name": "id",
+       "type": "Long"
+      }
+     ],
+     "ret": "Order",
+     "snippet": "@Override\npublic Order getOrder(Long id) {\n    return orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException(id));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [
+      "Override",
+      "Transactional"
+     ],
+     "calls": [
+      {
+       "line": 26,
+       "to": "com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)"
+      },
+      {
+       "line": 27,
+       "to": "com.acme.shop.customer.CustomerService#getCustomer(Long)"
+      },
+      {
+       "line": 28,
+       "to": "com.acme.shop.inventory.InventoryService#reserve(List)"
+      },
+      {
+       "line": 29,
+       "to": "com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)"
+      },
+      {
+       "line": 29,
+       "to": "com.acme.shop.order.OrderServiceImpl#calculateTotal(PlaceOrderRequest)"
+      },
+      {
+       "line": 31,
+       "to": "com.acme.shop.inventory.InventoryService#release(List)"
+      },
+      {
+       "line": 34,
+       "to": "com.acme.shop.order.OrderRepository#save(*)"
+      },
+      {
+       "line": 34,
+       "to": "com.acme.shop.order.OrderServiceImpl#toEntity(PlaceOrderRequest,Customer)"
+      },
+      {
+       "line": 35,
+       "to": "com.acme.shop.order.OrderEventPublisher#orderPlaced(Order)"
+      },
+      {
+       "line": 36,
+       "to": "com.acme.shop.loyalty.LoyaltyService#onOrderPlaced(OrderPlacedEvent)",
+       "topic": "OrderPlacedEvent",
+       "via": "event"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderServiceImpl",
+     "ctor": false,
+     "doc": "",
+     "endLine": 38,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "publishEvent",
+       "eventType": "com.acme.shop.order.OrderPlacedEvent",
+       "kind": "event",
+       "line": 36,
+       "linked": true,
+       "target": "OrderPlacedEvent",
+       "type": "ApplicationEventPublisher"
+      }
+     ],
+     "hash": "1d1259d5e45c937f",
+     "id": "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)",
+     "line": 23,
+     "mods": [
+      "public"
+     ],
+     "name": "placeOrder",
+     "params": [
+      {
+       "name": "request",
+       "type": "PlaceOrderRequest"
+      }
+     ],
+     "ret": "Order",
+     "snippet": "@Override\n@Transactional\npublic Order placeOrder(PlaceOrderRequest request) {\n    validator.validate(request);\n    Customer customer = customerService.getCustomer(request.getCustomerId());\n    inventoryService.reserve(request.getItems());\n    PaymentResult result = paymentService.charge(customer, calculateTotal(request));\n    if (!result.isSuccess()) {\n        inventoryService.release(request.getItems());\n        throw new PaymentFailedException(\"Payment declined: \" + result.getReason());\n    }\n    Order order = orderRepository.save(toEntity(request, customer));\n    eventPublisher.orderPlaced(order);\n    applicationEvents.publishEvent(new OrderPlacedEvent(order.getId(), customer.getId(), calculateTotal(request)));\n    return order;\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderServiceImpl#toEntity(PlaceOrderRequest,Customer)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderServiceImpl",
+     "ctor": false,
+     "doc": "",
+     "endLine": 76,
+     "endpoint": null,
+     "ext": [],
+     "hash": "2ce40f9374c157fb",
+     "id": "com.acme.shop.order.OrderServiceImpl#toEntity(PlaceOrderRequest,Customer)",
+     "line": 70,
+     "mods": [
+      "private"
+     ],
+     "name": "toEntity",
+     "params": [
+      {
+       "name": "request",
+       "type": "PlaceOrderRequest"
+      },
+      {
+       "name": "customer",
+       "type": "Customer"
+      }
+     ],
+     "ret": "Order",
+     "snippet": "private Order toEntity(PlaceOrderRequest request, Customer customer) {\n    Order o = new Order();\n    o.setCustomerId(customer.getId());\n    o.setItems(request.getItems());\n    o.setStatus(OrderStatus.PAID);\n    return o;\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderStatus#<init>()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderStatus",
+     "ctor": true,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "4549ef12dc69727d",
+     "id": "com.acme.shop.order.OrderStatus#<init>()",
+     "line": 2,
+     "mods": [],
+     "name": "<init>",
+     "params": [],
+     "ret": "",
+     "snippet": "OrderStatus(){}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderStatus#<init>(String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderStatus",
+     "ctor": true,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "0f34c292bd48f5f0",
+     "id": "com.acme.shop.order.OrderStatus#<init>(String)",
+     "line": 2,
+     "mods": [],
+     "name": "<init>",
+     "params": [
+      {
+       "name": "s",
+       "type": "String"
+      }
+     ],
+     "ret": "",
+     "snippet": "OrderStatus(String s){}",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderStatus#label()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderStatus",
+     "ctor": false,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "7b85441ee4152e39",
+     "id": "com.acme.shop.order.OrderStatus#label()",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "label",
+     "params": [],
+     "ret": "String",
+     "snippet": "public String label(){ return name(); }",
+     "trigger": null
+    },
+    "com.acme.shop.order.OrderTimeoutJob#cancelUnpaid()": {
+     "abstract": false,
+     "annArgs": {
+      "Scheduled": "fixedRate = 900000"
+     },
+     "anns": [
+      "Scheduled"
+     ],
+     "calls": [
+      {
+       "line": 9,
+       "to": "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()"
+      }
+     ],
+     "cls": "com.acme.shop.order.OrderTimeoutJob",
+     "ctor": false,
+     "doc": "",
+     "endLine": 11,
+     "endpoint": null,
+     "ext": [],
+     "hash": "c1aff08c94c38135",
+     "id": "com.acme.shop.order.OrderTimeoutJob#cancelUnpaid()",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "cancelUnpaid",
+     "params": [],
+     "ret": "void",
+     "snippet": "@Scheduled(fixedRate = 900000)\npublic void cancelUnpaid() {\n    int n = orderService.cancelUnpaidOrders();\n    log.info(\"Cancelled {} unpaid orders\", n);\n}",
+     "trigger": {
+      "detail": "fixedRate = 900000",
+      "kind": "scheduled"
+     }
+    },
+    "com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.OrderValidator",
+     "ctor": false,
+     "doc": "",
+     "endLine": 9,
+     "endpoint": null,
+     "ext": [],
+     "hash": "e1b26ea95633ca2a",
+     "id": "com.acme.shop.order.OrderValidator#validate(PlaceOrderRequest)",
+     "line": 4,
+     "mods": [
+      "public"
+     ],
+     "name": "validate",
+     "params": [
+      {
+       "name": "request",
+       "type": "PlaceOrderRequest"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void validate(PlaceOrderRequest request) {\n    if (request.getItems() == null || request.getItems().isEmpty()) {\n        throw new IllegalArgumentException(\"Cart is empty\");\n    }\n    request.getItems().forEach(i -> { if (i.getQuantity() < 1 || i.getQuantity() > 50) throw new IllegalArgumentException(\"Bad quantity\"); });\n}",
+     "trigger": null
+    },
+    "com.acme.shop.order.PaymentFailedException#<init>(String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.PaymentFailedException",
+     "ctor": true,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "a05fa91976631697",
+     "id": "com.acme.shop.order.PaymentFailedException#<init>(String)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "<init>",
+     "params": [
+      {
+       "name": "m",
+       "type": "String"
+      }
+     ],
+     "ret": "",
+     "snippet": "public PaymentFailedException(String m){ super(m); }",
+     "trigger": null
+    },
+    "com.acme.shop.order.PriceCalculator#total(List)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.order.PriceCalculator",
+     "ctor": false,
+     "doc": "",
+     "endLine": 2,
+     "endpoint": null,
+     "ext": [],
+     "hash": "d57720d10bea68b3",
+     "id": "com.acme.shop.order.PriceCalculator#total(List)",
+     "line": 2,
+     "mods": [],
+     "name": "total",
+     "params": [
+      {
+       "name": "items",
+       "type": "List<OrderItem>"
+      }
+     ],
+     "ret": "BigDecimal",
+     "snippet": "BigDecimal total(List<OrderItem> items);",
+     "trigger": null
+    },
+    "com.acme.shop.payment.FraudCheckService#flag(Long)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.FraudCheckService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 9,
+     "endpoint": null,
+     "ext": [],
+     "hash": "9f05f3edfada8c73",
+     "id": "com.acme.shop.payment.FraudCheckService#flag(Long)",
+     "line": 9,
+     "mods": [
+      "private"
+     ],
+     "name": "flag",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      }
+     ],
+     "ret": "void",
+     "snippet": "private void flag(Long customerId) { log.warn(\"Large payment by {}\", customerId); }",
+     "trigger": null
+    },
+    "com.acme.shop.payment.FraudCheckService#record(Long,BigDecimal)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 7,
+       "to": "com.acme.shop.payment.FraudCheckService#flag(Long)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.FraudCheckService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 8,
+     "endpoint": null,
+     "ext": [],
+     "hash": "ff255396bd75ac44",
+     "id": "com.acme.shop.payment.FraudCheckService#record(Long,BigDecimal)",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "record",
+     "params": [
+      {
+       "name": "customerId",
+       "type": "Long"
+      },
+      {
+       "name": "amount",
+       "type": "BigDecimal"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void record(Long customerId, BigDecimal amount) {\n    if (amount.compareTo(new BigDecimal(\"100000\")) > 0) { flag(customerId); }\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.Payment#of(Long,BigDecimal,PaymentResult)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.Payment",
+     "ctor": false,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "08aa9a30e6eca320",
+     "id": "com.acme.shop.payment.Payment#of(Long,BigDecimal,PaymentResult)",
+     "line": 4,
+     "mods": [
+      "public",
+      "static"
+     ],
+     "name": "of",
+     "params": [
+      {
+       "name": "c",
+       "type": "Long"
+      },
+      {
+       "name": "a",
+       "type": "BigDecimal"
+      },
+      {
+       "name": "r",
+       "type": "PaymentResult"
+      }
+     ],
+     "ret": "Payment",
+     "snippet": "public static Payment of(Long c, BigDecimal a, PaymentResult r){ Payment p = new Payment(); p.customerId=c; p.amount=a; return p; }",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentController#refund(String)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {
+      "PostMapping": "\"/{paymentId}/refund\"",
+      "PreAuthorize": "\"hasRole('ADMIN')\""
+     },
+     "anns": [
+      "PostMapping",
+      "PreAuthorize",
+      "PathVariable"
+     ],
+     "calls": [
+      {
+       "line": 11,
+       "to": "com.acme.shop.payment.PaymentService#refund(String)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.PaymentController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 11,
+     "endpoint": {
+      "path": "/api/payments/{paymentId}/refund",
+      "verb": "POST"
+     },
+     "ext": [],
+     "hash": "e62bedd89e4bcfc6",
+     "id": "com.acme.shop.payment.PaymentController#refund(String)",
+     "line": 9,
+     "mods": [
+      "public"
+     ],
+     "name": "refund",
+     "params": [
+      {
+       "name": "paymentId",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@PostMapping(\"/{paymentId}/refund\")\n@PreAuthorize(\"hasRole('ADMIN')\")\npublic void refund(@PathVariable String paymentId) { paymentService.refund(paymentId); }",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentController#webhook(WebhookPayload)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
+     ],
+     "annArgs": {
+      "PostMapping": "\"/webhook\""
+     },
+     "anns": [
+      "PostMapping",
+      "RequestBody"
+     ],
+     "calls": [
+      {
+       "line": 8,
+       "to": "com.acme.shop.payment.PaymentService#handleWebhook(WebhookPayload)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.PaymentController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 8,
+     "endpoint": {
+      "path": "/api/payments/webhook",
+      "verb": "POST"
+     },
+     "ext": [],
+     "hash": "5206cc800f52f57c",
+     "id": "com.acme.shop.payment.PaymentController#webhook(WebhookPayload)",
+     "line": 7,
+     "mods": [
+      "public"
+     ],
+     "name": "webhook",
+     "params": [
+      {
+       "name": "payload",
+       "type": "WebhookPayload"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@PostMapping(\"/webhook\")\npublic void webhook(@RequestBody WebhookPayload payload) { paymentService.handleWebhook(payload); }",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.PaymentGatewayClient",
+     "ctor": false,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "postForObject",
+       "kind": "http",
+       "line": 6,
+       "target": "https://api.razorpay.com/v1/payments",
+       "type": "RestTemplate"
+      }
+     ],
+     "hash": "7411d6caf12cc7b4",
+     "id": "com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)",
+     "line": 5,
+     "mods": [
+      "public"
+     ],
+     "name": "charge",
+     "params": [
+      {
+       "name": "token",
+       "type": "String"
+      },
+      {
+       "name": "amount",
+       "type": "BigDecimal"
+      }
+     ],
+     "ret": "PaymentResult",
+     "snippet": "public PaymentResult charge(String token, BigDecimal amount) {\n    return restTemplate.postForObject(\"https://api.razorpay.com/v1/payments\", new ChargeRequest(token, amount), PaymentResult.class);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentGatewayClient#dailyReport(LocalDate)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.PaymentGatewayClient",
+     "ctor": false,
+     "doc": "",
+     "endLine": 13,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "getForObject",
+       "kind": "http",
+       "line": 12,
+       "target": "https://api.razorpay.com/v1/reports?day=",
+       "type": "RestTemplate"
+      }
+     ],
+     "hash": "3a0cb92a98ed71e0",
+     "id": "com.acme.shop.payment.PaymentGatewayClient#dailyReport(LocalDate)",
+     "line": 11,
+     "mods": [
+      "public"
+     ],
+     "name": "dailyReport",
+     "params": [
+      {
+       "name": "day",
+       "type": "LocalDate"
+      }
+     ],
+     "ret": "List<GatewayTxn>",
+     "snippet": "public List<GatewayTxn> dailyReport(LocalDate day) {\n    return Arrays.asList(restTemplate.getForObject(\"https://api.razorpay.com/v1/reports?day=\" + day, GatewayTxn[].class));\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentGatewayClient#refund(String)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.PaymentGatewayClient",
+     "ctor": false,
+     "doc": "",
+     "endLine": 10,
+     "endpoint": null,
+     "ext": [
+      {
+       "call": "postForObject",
+       "kind": "http",
+       "line": 9,
+       "target": "https://api.razorpay.com/v1/refunds",
+       "type": "RestTemplate"
+      }
+     ],
+     "hash": "d876ba1e45ae221a",
+     "id": "com.acme.shop.payment.PaymentGatewayClient#refund(String)",
+     "line": 8,
+     "mods": [
+      "public"
+     ],
+     "name": "refund",
+     "params": [
+      {
+       "name": "paymentId",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void refund(String paymentId) {\n    restTemplate.postForObject(\"https://api.razorpay.com/v1/refunds\", paymentId, Void.class);\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentRepository#existsByGatewayId(String)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.PaymentRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 4,
+     "endpoint": null,
+     "ext": [],
+     "hash": "b094c04c37273a34",
+     "id": "com.acme.shop.payment.PaymentRepository#existsByGatewayId(String)",
+     "line": 4,
+     "mods": [],
+     "name": "existsByGatewayId",
+     "params": [
+      {
+       "name": "gatewayId",
+       "type": "String"
+      }
+     ],
+     "ret": "boolean",
+     "snippet": "boolean existsByGatewayId(String gatewayId);",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentRepository#findByGatewayId(String)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.acme.shop.payment.PaymentRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": 3,
+     "endpoint": null,
+     "ext": [],
+     "hash": "8a79959975d3820f",
+     "id": "com.acme.shop.payment.PaymentRepository#findByGatewayId(String)",
+     "line": 3,
+     "mods": [],
+     "name": "findByGatewayId",
+     "params": [
+      {
+       "name": "gatewayId",
+       "type": "String"
+      }
+     ],
+     "ret": "Optional<Payment>",
+     "snippet": "Optional<Payment> findByGatewayId(String gatewayId);",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentRepository#save(*)": {
+     "abstract": true,
+     "annArgs": {},
+     "anns": [],
+     "builtin": true,
+     "calls": [],
+     "cls": "com.acme.shop.payment.PaymentRepository",
+     "ctor": false,
+     "doc": "",
+     "endLine": null,
+     "endpoint": null,
+     "ext": [],
+     "hash": "builtin",
+     "id": "com.acme.shop.payment.PaymentRepository#save(*)",
+     "line": 2,
+     "mods": [
+      "public"
+     ],
+     "name": "save",
+     "params": [],
+     "ret": "",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 12,
+       "to": "com.acme.shop.payment.PaymentGatewayClient#charge(String,BigDecimal)"
+      },
+      {
+       "line": 13,
+       "to": "com.acme.shop.payment.PaymentRepository#save(*)"
+      },
+      {
+       "line": 13,
+       "to": "com.acme.shop.payment.Payment#of(Long,BigDecimal,PaymentResult)"
+      },
+      {
+       "line": 14,
+       "to": "com.acme.shop.payment.FraudCheckService#record(Long,BigDecimal)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.PaymentService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 16,
+     "endpoint": null,
+     "ext": [],
+     "hash": "904902c6f9c867d8",
+     "id": "com.acme.shop.payment.PaymentService#charge(Customer,BigDecimal)",
+     "line": 11,
+     "mods": [
+      "public"
+     ],
+     "name": "charge",
+     "params": [
+      {
+       "name": "customer",
+       "type": "Customer"
+      },
+      {
+       "name": "amount",
+       "type": "BigDecimal"
+      }
+     ],
+     "ret": "PaymentResult",
+     "snippet": "public PaymentResult charge(Customer customer, BigDecimal amount) {\n    PaymentResult result = gatewayClient.charge(customer.getPaymentToken(), amount);\n    paymentRepository.save(Payment.of(customer.getId(), amount, result));\n    fraudCheckService.record(customer.getId(), amount);\n    return result;\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentService#handleWebhook(WebhookPayload)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 34,
+       "to": "com.acme.shop.payment.PaymentRepository#findByGatewayId(String)"
+      },
+      {
+       "line": 34,
+       "to": "com.acme.shop.payment.PaymentRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.PaymentService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 35,
+     "endpoint": null,
+     "ext": [],
+     "hash": "6be427c1cb11811b",
+     "id": "com.acme.shop.payment.PaymentService#handleWebhook(WebhookPayload)",
+     "line": 33,
+     "mods": [
+      "public"
+     ],
+     "name": "handleWebhook",
+     "params": [
+      {
+       "name": "payload",
+       "type": "WebhookPayload"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void handleWebhook(WebhookPayload payload) {\n    paymentRepository.findByGatewayId(payload.getPaymentId()).ifPresent(p -> { p.setStatus(payload.getStatus()); paymentRepository.save(p); });\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentService#reconcile(LocalDate)": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 25,
+       "to": "com.acme.shop.payment.PaymentGatewayClient#dailyReport(LocalDate)"
+      },
+      {
+       "line": 27,
+       "to": "com.acme.shop.payment.PaymentRepository#existsByGatewayId(String)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.PaymentService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 31,
+     "endpoint": null,
+     "ext": [],
+     "hash": "08df1ae5be15a5d3",
+     "id": "com.acme.shop.payment.PaymentService#reconcile(LocalDate)",
+     "line": 24,
+     "mods": [
+      "public"
+     ],
+     "name": "reconcile",
+     "params": [
+      {
+       "name": "day",
+       "type": "LocalDate"
+      }
+     ],
+     "ret": "void",
+     "snippet": "public void reconcile(LocalDate day) {\n    List<GatewayTxn> report = gatewayClient.dailyReport(day);\n    for (GatewayTxn t : report) {\n        if (!paymentRepository.existsByGatewayId(t.getId())) {\n            log.warn(\"Missing payment {}\", t.getId());\n        }\n    }\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.PaymentService#refund(String)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.acme.shop.common.AuditAspect#audit(ProceedingJoinPoint,Audited)"
+     ],
+     "annArgs": {
+      "Audited": "action = \"REFUND\""
+     },
+     "anns": [
+      "Audited"
+     ],
+     "calls": [
+      {
+       "line": 20,
+       "to": "com.acme.shop.payment.PaymentGatewayClient#refund(String)"
+      },
+      {
+       "line": 21,
+       "to": "com.acme.shop.payment.PaymentRepository#findByGatewayId(String)"
+      },
+      {
+       "line": 21,
+       "to": "com.acme.shop.payment.PaymentRepository#save(*)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.PaymentService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 22,
+     "endpoint": null,
+     "ext": [],
+     "hash": "ee38adf1bb653ee0",
+     "id": "com.acme.shop.payment.PaymentService#refund(String)",
+     "line": 18,
+     "mods": [
+      "public"
+     ],
+     "name": "refund",
+     "params": [
+      {
+       "name": "paymentId",
+       "type": "String"
+      }
+     ],
+     "ret": "void",
+     "snippet": "@Audited(action = \"REFUND\")\npublic void refund(String paymentId) {\n    gatewayClient.refund(paymentId);\n    paymentRepository.findByGatewayId(paymentId).ifPresent(p -> { p.setRefunded(true); paymentRepository.save(p); });\n}",
+     "trigger": null
+    },
+    "com.acme.shop.payment.ReconciliationJob#run()": {
+     "abstract": false,
+     "annArgs": {
+      "Scheduled": "cron = \"0 0 2 * * *\""
+     },
+     "anns": [
+      "Scheduled"
+     ],
+     "calls": [
+      {
+       "line": 7,
+       "to": "com.acme.shop.payment.PaymentService#reconcile(LocalDate)"
+      }
+     ],
+     "cls": "com.acme.shop.payment.ReconciliationJob",
+     "ctor": false,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": null,
+     "ext": [],
+     "hash": "40ac766a5b9f5547",
+     "id": "com.acme.shop.payment.ReconciliationJob#run()",
+     "line": 6,
+     "mods": [
+      "public"
+     ],
+     "name": "run",
+     "params": [],
+     "ret": "void",
+     "snippet": "@Scheduled(cron = \"0 0 2 * * *\")\npublic void run() { paymentService.reconcile(LocalDate.now().minusDays(1)); }",
+     "trigger": {
+      "detail": "cron = 0 0 2 * * *",
+      "kind": "scheduled"
+     }
+    }
+   },
+   "modules": [
+    {
+     "group": null,
+     "id": "common",
+     "name": "Common"
+    },
+    {
+     "group": null,
+     "id": "core",
+     "name": "Core"
+    },
+    {
+     "group": null,
+     "id": "customer",
+     "name": "Customer"
+    },
+    {
+     "group": null,
+     "id": "inventory",
+     "name": "Inventory"
+    },
+    {
+     "group": null,
+     "id": "loyalty",
+     "name": "Loyalty"
+    },
+    {
+     "group": null,
+     "id": "notification",
+     "name": "Notification"
+    },
+    {
+     "group": null,
+     "id": "order",
+     "name": "Order"
+    },
+    {
+     "group": null,
+     "id": "payment",
+     "name": "Payment"
+    }
+   ]
+  },
+  "history": [
+   {
+    "added": 0,
+    "at": "<time>",
+    "changed": 0,
+    "classes": 49,
+    "methods": 78,
+    "removed": 0
+   }
+  ],
+  "stdout": "Scanned 49 Java files (49 re-parsed), 49 classes, 78 functions, 8 API endpoints, 8 modules.\nSpring Boot 2.7.18, Java 11, javax imports.\nLinked 3 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 2 aspect advice(s) wrapping 10 functions.\nWrote <root>/.project-map/data.json\n"
+ }
+}

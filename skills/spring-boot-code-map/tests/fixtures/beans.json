@@ -1,0 +1,20 @@
+{
+  "contexts": {
+    "orders-service": {
+      "beans": {
+        "orderController": {
+          "type": "com.edge.orders.web.OrderController",
+          "dependencies": ["standardOrderService", "express"]
+        },
+        "standardOrderService": {
+          "type": "com.edge.orders.service.StandardOrderService$$SpringCGLIB$$0",
+          "dependencies": []
+        },
+        "express": {
+          "type": "com.edge.orders.service.ExpressOrderService",
+          "dependencies": ["standardOrderService"]
+        }
+      }
+    }
+  }
+}
