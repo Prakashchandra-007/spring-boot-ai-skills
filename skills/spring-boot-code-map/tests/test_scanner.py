@@ -58,6 +58,21 @@ class ScanTest(unittest.TestCase):
         history = json.loads((self.root / ".project-map/history.json").read_text())
         self.assertEqual(len(history), 2)  # the unchanged re-scan adds no history line
 
+    def test_unchanged_rescan_says_so(self) -> None:
+        self.run_scan()
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            scan(ScanOptions(root=str(self.root)))
+        self.assertIn("No changes since last scan.", printed.getvalue())
+
+    def test_overloads_with_same_simple_types_keep_both_methods(self) -> None:
+        (self.root / "src/main/java/p/D.java").write_text(
+            "package p;\npublic class D {\n  void f(java.util.Date d) { }\n  void f(java.sql.Date d) { }\n}"
+        )
+        data = self.run_scan()
+        self.assertEqual(data["classes"]["p.D"]["methods"], ["p.D#f(Date)", "p.D#f(Date)@4"])
+        self.assertEqual(data["methods"]["p.D#f(Date)@4"]["line"], 4)
+
     def test_changing_snippet_options_reparses(self) -> None:
         self.run_scan()
         self.assertEqual(self.run_scan(include_snippets=False)["meta"]["reparsed"], 2)

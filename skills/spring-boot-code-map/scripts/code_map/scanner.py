@@ -8,7 +8,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from . import aspects, cross_links
 from .call_graph import CallGraphBuilder
@@ -110,7 +110,7 @@ def scan(options: ScanOptions) -> Dict[str, Any]:
         os.path.join(output_folder, "history.json"),
         _history_entry(data, now) if previous is None or changed else None,
     )
-    _print_summary(data, output, previous, data_path)
+    _print_summary(data, output, previous is not None and changed, previous, data_path)
     return data
 
 
@@ -122,6 +122,7 @@ def build_model(root: str, project: ParsedProject, options: ScanOptions) -> Proj
     layout = assign_modules(list(project.classes.values()), options.group_by, options.base_package)
     properties = load_spring_properties(root, layout.build_modules)
     values = ValueResolver(index, properties)
+    assign_method_ids(index)
     beans = _wire_beans(index, options.beans_file)
     promote_bean_classes(index, beans.created_by)
     call_graph = CallGraphBuilder(index, beans, values)
@@ -236,14 +237,27 @@ def _parse_safely(content: bytes, relative_path: str, options: ParseOptions) -> 
         return {"package": "", "imports": [], "classes": []}
 
 
+def assign_method_ids(index: ClassIndex) -> None:
+    """Give every method its id, ``fqcn#name(SimpleParamTypes)``.
+
+    Overloads whose parameter types share simple names (``f(java.util.Date)`` and ``f(java.sql.Date)``)
+    would get the same id; the later one gets ``@<line>`` appended so neither is lost.
+    """
+    used: Set[str] = set()
+    for project_class in index.classes.values():
+        for method in project_class.methods:
+            method_id = method.signature_id()
+            if method_id in used:
+                method_id += "@" + str(method.record["line"])
+            used.add(method_id)
+            method.id = method_id
+
+
 def _wire_beans(index: ClassIndex, beans_file: Optional[str]) -> BeanRegistry:
     beans = BeanRegistry(index)
     beans.register_annotated_classes()
     if beans_file:
         beans.load_actuator_beans(beans_file)
-    for project_class in index.classes.values():
-        for method in project_class.methods:
-            method.id = method.signature_id()
     collect_effective_annotations(index)
     beans.register_bean_methods()
     return beans
@@ -287,7 +301,11 @@ def _count_layers(classes: Dict[str, Any]) -> Dict[str, int]:
 
 
 def _print_summary(
-    data: Dict[str, Any], output: LinkedOutput, previous: Optional[Dict[str, Any]], data_path: str
+    data: Dict[str, Any],
+    output: LinkedOutput,
+    changed: bool,
+    previous: Optional[Dict[str, Any]],
+    data_path: str,
 ) -> None:
     meta = data["meta"]
     changes = data["changes"]
@@ -307,7 +325,9 @@ def _print_summary(
         )
     if output.advice_count:
         print(f"Found {output.advice_count} aspect advice(s) wrapping {output.advised_count} functions.")
-    if previous:
+    if previous and not changed:
+        print("No changes since last scan.")
+    elif previous:
         print(
             f"Changes since last scan: {len(changes['addedClasses'])} new classes, "
             f"{len(changes['removedClasses'])} removed classes, {len(changes['added'])} new / "

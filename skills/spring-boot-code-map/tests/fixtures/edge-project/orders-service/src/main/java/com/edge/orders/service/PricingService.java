@@ -34,4 +34,12 @@ public class PricingService {
     public String[] labels(String... parts) {
         return parts;
     }
+
+    public String format(java.util.Date day) {
+        return day.toString();
+    }
+
+    public String format(java.sql.Date day) {
+        return format(new java.util.Date(day.getTime()));
+    }
 }

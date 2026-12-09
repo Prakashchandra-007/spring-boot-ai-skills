@@ -840,7 +840,7 @@
      ],
      "file": "orders-service/src/main/java/com/edge/orders/service/PricingService.java",
      "group": "orders-service",
-     "hash": "a5834924be240596",
+     "hash": "1b851e6ff3c830ec",
      "id": "com.edge.orders.service.PricingService",
      "implementedBy": [],
      "implements": [],
@@ -851,7 +851,9 @@
       "com.edge.orders.service.PricingService#total(List)",
       "com.edge.orders.service.PricingService#priceOf(OrderLine)",
       "com.edge.orders.service.PricingService#round(BigDecimal,int)",
-      "com.edge.orders.service.PricingService#labels(String)"
+      "com.edge.orders.service.PricingService#labels(String)",
+      "com.edge.orders.service.PricingService#format(Date)",
+      "com.edge.orders.service.PricingService#format(Date)@42"
      ],
      "module": "orders-service/orders",
      "name": "PricingService",
@@ -1094,11 +1096,11 @@
     "java": "17",
     "javaFiles": 28,
     "links": {
-     "aspects": 15,
+     "aspects": 17,
      "feign": 1,
      "messaging": 4
     },
-    "methods": 76,
+    "methods": 78,
     "modes": {
      "billing-service": "package",
      "orders-service": "package"
@@ -1482,13 +1484,15 @@
     "com.edge.orders.aop.TimingAspect#time(ProceedingJoinPoint)": {
      "abstract": false,
      "adviceKind": "Around",
-     "advises": 12,
+     "advises": 14,
      "advisesSample": [
       "com.edge.orders.service.ExpressOrderService#cancel(Long)",
       "com.edge.orders.service.ExpressOrderService#find(Long)",
       "com.edge.orders.service.ExpressOrderService#place(Long,List)",
       "com.edge.orders.service.ExpressOrderService#search(String)",
       "com.edge.orders.service.OrderService#describe()",
+      "com.edge.orders.service.PricingService#format(Date)",
+      "com.edge.orders.service.PricingService#format(Date)@42",
       "com.edge.orders.service.PricingService#labels(String)",
       "com.edge.orders.service.PricingService#total(List)",
       "com.edge.orders.service.StandardOrderService#audit(Order)",
@@ -2943,6 +2947,76 @@
      "snippet": "List<Order> search(String query);",
      "trigger": null
     },
+    "com.edge.orders.service.PricingService#format(Date)": {
+     "abstract": false,
+     "advisedBy": [
+      "com.edge.orders.aop.TimingAspect#time(ProceedingJoinPoint)"
+     ],
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.edge.orders.service.PricingService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 40,
+     "endpoint": null,
+     "ext": [],
+     "hash": "ad210703fda7bcb8",
+     "id": "com.edge.orders.service.PricingService#format(Date)",
+     "line": 38,
+     "mods": [
+      "public"
+     ],
+     "name": "format",
+     "params": [
+      {
+       "name": "day",
+       "type": "java.util.Date"
+      }
+     ],
+     "ret": "String",
+     "snippet": "public String format(java.util.Date day) {\n    return day.toString();\n}",
+     "trigger": null
+    },
+    "com.edge.orders.service.PricingService#format(Date)@42": {
+     "abstract": false,
+     "advisedBy": [
+      "com.edge.orders.aop.TimingAspect#time(ProceedingJoinPoint)"
+     ],
+     "annArgs": {},
+     "anns": [],
+     "calls": [
+      {
+       "line": 43,
+       "selfCall": [
+        "aspect"
+       ],
+       "to": "com.edge.orders.service.PricingService#format(Date)"
+      }
+     ],
+     "cls": "com.edge.orders.service.PricingService",
+     "ctor": false,
+     "doc": "",
+     "endLine": 44,
+     "endpoint": null,
+     "ext": [],
+     "hash": "c425e843490ef26d",
+     "id": "com.edge.orders.service.PricingService#format(Date)@42",
+     "line": 42,
+     "mods": [
+      "public"
+     ],
+     "name": "format",
+     "params": [
+      {
+       "name": "day",
+       "type": "java.sql.Date"
+      }
+     ],
+     "ret": "String",
+     "snippet": "public String format(java.sql.Date day) {\n    return format(new java.util.Date(day.getTime()));\n}",
+     "trigger": null
+    },
     "com.edge.orders.service.PricingService#labels(String)": {
      "abstract": false,
      "advisedBy": [
@@ -3719,10 +3793,10 @@
     "at": "<time>",
     "changed": 0,
     "classes": 31,
-    "methods": 76,
+    "methods": 78,
     "removed": 0
    }
   ],
-  "stdout": "Scanned 28 Java files (28 re-parsed), 31 classes, 76 functions, 10 API endpoints, 2 modules in 2 build modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 1 Feign client calls to the API they call in another service.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 15 functions.\nWrote <root>/.project-map/data.json\n"
+  "stdout": "Scanned 28 Java files (28 re-parsed), 31 classes, 78 functions, 10 API endpoints, 2 modules in 2 build modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 1 Feign client calls to the API they call in another service.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 17 functions.\nWrote <root>/.project-map/data.json\n"
  }
 }
