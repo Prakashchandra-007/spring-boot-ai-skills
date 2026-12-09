@@ -1,0 +1,11 @@
+app:
+  topics:
+    orders: orders.placed.v1   # main topic
+  cleanup:
+    cron: "0 0 3 * * *"
+  rabbit:
+    queue: 'order-audit'
+---
+spring:
+  application:
+    name: orders-service
