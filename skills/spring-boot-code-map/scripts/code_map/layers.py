@@ -109,26 +109,37 @@ def _is_data_class(facts: _Facts) -> bool:
 
 # Checked in order; the first rule that matches decides the layer.
 LAYER_RULES: List[Tuple[str, Callable[[_Facts], bool]]] = [
-    ("app", lambda f: "SpringBootApplication" in f.annotations),
-    ("errorhandler", lambda f: bool(f.annotations & {"RestControllerAdvice", "ControllerAdvice"})),
-    ("aspect", lambda f: "Aspect" in f.annotations),
-    ("controller", lambda f: bool(f.annotations & {"RestController", "Controller"})),
-    ("client", lambda f: bool(f.annotations & {"FeignClient", "HttpExchange"})),
+    ("app", lambda facts: "SpringBootApplication" in facts.annotations),
+    ("errorhandler", lambda facts: bool(facts.annotations & {"RestControllerAdvice", "ControllerAdvice"})),
+    ("aspect", lambda facts: "Aspect" in facts.annotations),
+    ("controller", lambda facts: bool(facts.annotations & {"RestController", "Controller"})),
+    ("client", lambda facts: bool(facts.annotations & {"FeignClient", "HttpExchange"})),
     ("repository", _is_repository),
-    ("entity", lambda f: bool(f.annotations & ENTITY_ANNOTATIONS)),
-    ("config", lambda f: bool(f.annotations & CONFIG_ANNOTATIONS)),
+    ("entity", lambda facts: bool(facts.annotations & ENTITY_ANNOTATIONS)),
+    ("config", lambda facts: bool(facts.annotations & CONFIG_ANNOTATIONS)),
     ("listener", _is_listener),
     ("scheduler", _is_scheduler),
     ("security", _is_web_filter),
-    ("service", lambda f: "Service" in f.annotations or f.name_ends_with("Service|ServiceImpl|Facade|Manager")),
-    ("client", lambda f: f.name_ends_with("Client|Gateway|Adapter|Connector|Proxy|Publisher|Producer|Sender")),
-    ("mapper", lambda f: f.name_ends_with("Mapper|Converter|Assembler|Transformer") or "Mapper" in f.annotations),
-    ("exception", lambda f: f.name_ends_with("Exception|Error") or f.extends_or_implements(r"(Exception|Throwable)\b")),
-    ("component", lambda f: bool(f.annotations & {"Component", "Named"})),
+    (
+        "service",
+        lambda facts: "Service" in facts.annotations or facts.name_ends_with("Service|ServiceImpl|Facade|Manager"),
+    ),
+    ("client", lambda facts: facts.name_ends_with("Client|Gateway|Adapter|Connector|Proxy|Publisher|Producer|Sender")),
+    (
+        "mapper",
+        lambda facts: facts.name_ends_with("Mapper|Converter|Assembler|Transformer") or "Mapper" in facts.annotations,
+    ),
+    (
+        "exception",
+        lambda facts: (
+            facts.name_ends_with("Exception|Error") or facts.extends_or_implements(r"(Exception|Throwable)\b")
+        ),
+    ),
+    ("component", lambda facts: bool(facts.annotations & {"Component", "Named"})),
     ("model", _is_data_class),
-    ("component", lambda f: f.name_ends_with("Validator")),
-    ("util", lambda f: f.name_ends_with("Util|Utils|Helper|Constants")),
-    ("util", lambda f: f.kind == "annotation"),
+    ("component", lambda facts: facts.name_ends_with("Validator")),
+    ("util", lambda facts: facts.name_ends_with("Util|Utils|Helper|Constants")),
+    ("util", lambda facts: facts.kind == "annotation"),
 ]
 
 

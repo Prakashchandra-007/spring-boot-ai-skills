@@ -11,118 +11,24 @@ Two strategies, chosen per build module:
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, NamedTuple, Optional, Set
 
 from .model import ProjectClass
 
 # Package or folder names that describe a technical layer rather than a business area.
-LAYER_WORDS = {
-    "controller",
-    "controllers",
-    "service",
-    "services",
-    "repository",
-    "repositories",
-    "repo",
-    "repos",
-    "dao",
-    "daos",
-    "entity",
-    "entities",
-    "model",
-    "models",
-    "dto",
-    "dtos",
-    "config",
-    "configuration",
-    "configs",
-    "util",
-    "utils",
-    "web",
-    "api",
-    "rest",
-    "domain",
-    "impl",
-    "mapper",
-    "mappers",
-    "exception",
-    "exceptions",
-    "security",
-    "client",
-    "clients",
-    "listener",
-    "listeners",
-    "job",
-    "jobs",
-    "scheduler",
-    "consumer",
-    "producer",
-    "common",
-    "core",
-    "helper",
-    "helpers",
-    "constants",
-    "enums",
-    "request",
-    "response",
-    "resource",
-    "resources",
-    "integration",
-    "adapter",
-    "adapters",
-    "messaging",
-    "kafka",
-    "event",
-    "events",
-    "handler",
-    "handlers",
-    "filter",
-}
+LAYER_WORDS = set(
+    """controller controllers service services repository repositories repo repos dao daos entity entities
+    model models dto dtos config configuration configs util utils web api rest domain impl mapper mappers
+    exception exceptions security client clients listener listeners job jobs scheduler consumer producer
+    common core helper helpers constants enums request response resource resources integration adapter
+    adapters messaging kafka event events handler handlers filter""".split()
+)
 # Technical suffixes removed from class names to find the business word, longest first.
 NAME_SUFFIXES = sorted(
-    [
-        "Controller",
-        "RestController",
-        "Resource",
-        "ServiceImpl",
-        "Service",
-        "Impl",
-        "Repository",
-        "Repo",
-        "Dao",
-        "DAO",
-        "Entity",
-        "Dto",
-        "DTO",
-        "Request",
-        "Response",
-        "Mapper",
-        "Converter",
-        "Client",
-        "Gateway",
-        "Adapter",
-        "Listener",
-        "Consumer",
-        "Producer",
-        "Publisher",
-        "Job",
-        "Scheduler",
-        "Task",
-        "Validator",
-        "Helper",
-        "Util",
-        "Utils",
-        "Config",
-        "Configuration",
-        "Exception",
-        "Handler",
-        "Facade",
-        "Manager",
-        "Processor",
-        "Event",
-        "Filter",
-        "Properties",
-    ],
+    """Controller RestController Resource ServiceImpl Service Impl Repository Repo Dao DAO Entity Dto DTO
+    Request Response Mapper Converter Client Gateway Adapter Listener Consumer Producer Publisher Job
+    Scheduler Task Validator Helper Util Utils Config Configuration Exception Handler Facade Manager
+    Processor Event Filter Properties""".split(),
     key=len,
     reverse=True,
 )
@@ -135,6 +41,15 @@ CORE_MODULE = "core"
 # Above this many business words, related words are merged by their first word (OmsOrder + OmsCart -> Oms).
 MAX_NAME_MODULES_BEFORE_MERGING = 12
 LAYERED_PACKAGE_SHARE = 0.6
+
+
+class ModuleLayout(NamedTuple):
+    """How classes were grouped: the modules, plus the per-build-module settings that formed them."""
+
+    modules: Dict[str, Dict[str, Optional[str]]]  # module id -> {"id", "name", "group"}
+    build_modules: List[str]
+    bases: Dict[str, str]  # build module -> base package
+    modes: Dict[str, str]  # build module -> "package" | "name"
 
 
 def common_package_prefix(packages: List[str]) -> str:
@@ -197,9 +112,9 @@ def base_packages(classes: List[ProjectClass], build_modules: List[str], forced:
         if forced:
             bases[build_module] = forced
             continue
-        members = [c for c in classes if c.build_module == build_module]
-        app_packages = [c.package for c in members if "SpringBootApplication" in c.annotation_names]
-        bases[build_module] = common_package_prefix(app_packages or [c.package for c in members])
+        members = [member for member in classes if member.build_module == build_module]
+        app_packages = [member.package for member in members if "SpringBootApplication" in member.annotation_names]
+        bases[build_module] = common_package_prefix(app_packages or [member.package for member in members])
     return bases
 
 
@@ -275,17 +190,14 @@ def _package_mode_segment(project_class: ProjectClass, base: str) -> str:
     return segment
 
 
-def assign_modules(classes: List[ProjectClass], group_by: str, base_package: Optional[str]) -> Dict[str, object]:
-    """Set ``module`` on every class and return the module list plus how modules were formed.
-
-    Returns ``{"modules": {id: {...}}, "build_modules": [...], "bases": {...}, "modes": {...}}``.
-    """
-    build_modules = sorted({c.build_module for c in classes})
+def assign_modules(classes: List[ProjectClass], group_by: str, base_package: Optional[str]) -> ModuleLayout:
+    """Set ``module`` on every class and return the modules plus how they were formed."""
+    build_modules = sorted({project_class.build_module for project_class in classes})
     multi = len(build_modules) > 1
     bases = base_packages(classes, build_modules, base_package)
     modes = grouping_modes(classes, bases, group_by)
     stem_keys = {
-        build_module: name_module_keys([c for c in classes if c.build_module == build_module])
+        build_module: name_module_keys([member for member in classes if member.build_module == build_module])
         for build_module in build_modules
         if modes[build_module] == "name"
     }
@@ -306,4 +218,4 @@ def assign_modules(classes: List[ProjectClass], group_by: str, base_package: Opt
                 "name": title_case(segment),
                 "group": build_module if multi else None,
             }
-    return {"modules": modules, "build_modules": build_modules, "bases": bases, "modes": modes}
+    return ModuleLayout(modules, build_modules, bases, modes)

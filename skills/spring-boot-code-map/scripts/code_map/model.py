@@ -102,14 +102,6 @@ class ProjectClass:
     def annotation_names(self) -> Set[str]:
         return {name for name, _ in self.record["annotations"]}
 
-    def annotation_args(self, annotation_name: str) -> Optional[str]:
-        """Arguments of the last annotation with this name, or None when it is absent."""
-        found = None
-        for name, args in self.record["annotations"]:
-            if name == annotation_name:
-                found = args
-        return found
-
     @property
     def outer_class_fqcn(self) -> Optional[str]:
         """fqcn of the enclosing class for a nested class, else None."""

@@ -1,0 +1,221 @@
+"""Unit tests for file discovery, build info, properties, the parse cache, JSON files and change tracking."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any, Dict
+
+from support import write_project
+
+from code_map.changes import compare_with_previous, diff_scans, has_real_change, update_history
+from code_map.json_files import read_json, write_json
+from code_map.parse_cache import CACHE_FORMAT_VERSION, ParseCache, options_cache_key
+from code_map.project_files import (
+    build_module_of,
+    find_java_files,
+    is_excluded,
+    load_spring_properties,
+    parse_properties,
+    parse_simple_yaml,
+    read_build_versions,
+)
+
+
+class TemporaryFolderTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+
+class FindJavaFilesTest(TemporaryFolderTest):
+    def test_skips_build_output_hidden_folders_tests_and_package_info(self) -> None:
+        write_project(
+            self.root,
+            {
+                "src/main/java/a/A.java": "class A {}",
+                "src/main/java/a/package-info.java": "package a;",
+                "src/test/java/a/ATest.java": "class ATest {}",
+                "svc/src/test/java/BTest.java": "class BTest {}",
+                "target/generated-sources/G.java": "class G {}",
+                ".hidden/H.java": "class H {}",
+                "svc/src/main/java/B.java": "class B {}",
+            },
+        )
+        found = [
+            os.path.relpath(path, self.root).replace(os.sep, "/") for path in find_java_files(str(self.root), False)
+        ]
+        self.assertEqual(found, ["src/main/java/a/A.java", "svc/src/main/java/B.java"])
+        with_tests = find_java_files(str(self.root), True)
+        self.assertEqual(len(with_tests), 4)
+
+    def test_is_excluded_matches_path_parts(self) -> None:
+        self.assertTrue(is_excluded("legacy-batch/src/A.java", ["legacy-batch"]))
+        self.assertFalse(is_excluded("src/A.java", ["legacy"]))
+        self.assertFalse(is_excluded("src/A.java", []))
+
+    def test_build_module_of(self) -> None:
+        self.assertEqual(build_module_of("src/main/java/A.java"), ".")
+        self.assertEqual(build_module_of("orders/src/main/java/A.java"), "orders")
+        self.assertEqual(build_module_of("services/billing/src/main/kotlin/A.kt"), "services/billing")
+        self.assertEqual(build_module_of("A.java"), ".")
+
+
+class BuildVersionsTest(TemporaryFolderTest):
+    def test_maven_parent_and_java_version(self) -> None:
+        write_project(
+            self.root,
+            {
+                "pom.xml": """
+            <parent><artifactId>spring-boot-starter-parent</artifactId>
+              <version> 2.7.18 </version></parent>
+            <properties><maven.compiler.release>11</maven.compiler.release></properties>
+        """
+            },
+        )
+        self.assertEqual(
+            read_build_versions(str(self.root), ["."]), {"springBoot": "2.7.18", "java": "11", "buildTool": "Maven"}
+        )
+
+    def test_gradle_in_sub_module_fills_gaps(self) -> None:
+        write_project(
+            self.root,
+            {
+                "pom.xml": "<project/>",
+                "api/build.gradle.kts": 'plugins { id("org.springframework.boot") version "3.3.0" }\n'
+                "java { toolchain { languageVersion.set(JavaLanguageVersion.of(21)) } }",
+            },
+        )
+        self.assertEqual(
+            read_build_versions(str(self.root), ["api"]), {"springBoot": "3.3.0", "java": "21", "buildTool": "Maven"}
+        )
+
+    def test_gradle_java_version_constant(self) -> None:
+        write_project(self.root, {"build.gradle": "sourceCompatibility = JavaVersion.VERSION_1_8"})
+        self.assertEqual(read_build_versions(str(self.root), ["."])["java"], "1.8")
+
+    def test_no_build_file(self) -> None:
+        self.assertEqual(
+            read_build_versions(str(self.root), ["."]), {"springBoot": None, "java": None, "buildTool": None}
+        )
+
+
+class PropertiesTest(TemporaryFolderTest):
+    def test_parse_properties(self) -> None:
+        text = "# comment\n! other\na.b=1\nc: two words \nbad line\n"
+        self.assertEqual(parse_properties(text), [("a.b", "1"), ("c", "two words")])
+
+    def test_parse_simple_yaml(self) -> None:
+        text = "app:\n  topic: orders  # main\n  name: 'x'\n  list:\n    - a\n  text: |\n    long\n---\nserver:\n  port: 80\n"
+        self.assertEqual(parse_simple_yaml(text), [("app.topic", "orders"), ("app.name", "x"), ("server.port", "80")])
+
+    def test_main_file_wins_over_profiles_and_first_key_wins(self) -> None:
+        write_project(
+            self.root,
+            {
+                "src/main/resources/application-dev.yml": "a: dev",
+                "src/main/resources/application.yml": "a: main\nb: yml",
+                "src/main/resources/application.properties": "b=properties",
+                "src/main/resources/other.yml": "c: ignored",
+            },
+        )
+        self.assertEqual(load_spring_properties(str(self.root), ["."]), {"b": "properties", "a": "main"})
+
+
+class JsonFilesTest(TemporaryFolderTest):
+    def test_write_then_read(self) -> None:
+        path = str(self.root / "x.json")
+        write_json(path, {"a": [1, 2]})
+        self.assertEqual((self.root / "x.json").read_text(), '{"a":[1,2]}')
+        write_json(path, [1], indent=1)
+        self.assertEqual(read_json(path), [1])
+        self.assertEqual([p.name for p in self.root.iterdir()], ["x.json"])  # no temporary file left
+
+    def test_read_missing_or_corrupt_returns_default(self) -> None:
+        (self.root / "bad.json").write_text("{not json")
+        self.assertEqual(read_json(str(self.root / "bad.json"), default={}), {})
+        self.assertIsNone(read_json(str(self.root / "missing.json")))
+
+
+class ParseCacheTest(TemporaryFolderTest):
+    def test_hit_miss_and_save(self) -> None:
+        path = str(self.root / "cache.json")
+        key = options_cache_key(True, 80)
+        cache = ParseCache(path, key)
+        record = {"package": "p", "imports": [], "classes": []}
+        cache.put("A.java", "h1", record)  # type: ignore[arg-type]
+        cache.save()
+        reloaded = ParseCache(path, key)
+        self.assertEqual(reloaded.get("A.java", "h1"), record)
+        self.assertIsNone(reloaded.get("A.java", "changed"))
+        self.assertIsNone(ParseCache(path, options_cache_key(False, 80)).get("A.java", "h1"))
+
+    def test_other_format_version_is_ignored(self) -> None:
+        path = self.root / "cache.json"
+        key = options_cache_key(True, 80)
+        path.write_text(
+            json.dumps({"_v": CACHE_FORMAT_VERSION - 1, "_opts": key, "files": {"A.java": {"h": "h", "r": {}}}})
+        )
+        self.assertIsNone(ParseCache(str(path), key).get("A.java", "h"))
+
+    def test_corrupt_cache_is_ignored(self) -> None:
+        (self.root / "cache.json").write_text("[1, 2]")
+        self.assertIsNone(ParseCache(str(self.root / "cache.json"), "k").get("A.java", "h"))
+
+
+class ChangesTest(TemporaryFolderTest):
+    PREVIOUS = {
+        "meta": {"scannedAt": "t0"},
+        "classes": {"A": {"name": "A"}, "Gone": {"name": "Gone"}},
+        "methods": {
+            "A#f()": {"name": "f", "cls": "A", "hash": "1"},
+            "A#old()": {"name": "old", "cls": "A", "hash": "1"},
+            "R#save(*)": {"name": "save", "cls": "R", "hash": "builtin", "builtin": True},
+        },
+        "changes": {"added": ["X"], "addedClasses": [], "removedClasses": [], "changed": [], "removed": []},
+    }
+
+    def test_first_scan(self) -> None:
+        changes, changed = compare_with_previous(None, {}, {}, "t1")
+        self.assertTrue(changes["first"])
+        self.assertFalse(changed)
+
+    def test_diff(self) -> None:
+        classes: Dict[str, Any] = {"A": {}, "New": {}}
+        methods = {"A#f()": {"hash": "2"}, "A#g()": {"hash": "1"}}
+        changes, changed = compare_with_previous(self.PREVIOUS, classes, methods, "t1")
+        self.assertTrue(changed)
+        self.assertEqual(changes["since"], "t0")
+        self.assertEqual(changes["addedClasses"], ["New"])
+        self.assertEqual(changes["removedClasses"], [{"id": "Gone", "name": "Gone"}])
+        self.assertEqual(changes["added"], ["A#g()"])
+        self.assertEqual(changes["changed"], ["A#f()"])
+        self.assertEqual(changes["removed"], [{"id": "A#old()", "name": "old", "cls": "A"}])  # built-in ignored
+
+    def test_no_change_keeps_previous_change_set(self) -> None:
+        classes: Dict[str, Any] = {"A": {}, "Gone": {}}
+        methods = {"A#f()": {"hash": "1"}, "A#old()": {"hash": "1"}}
+        changes, changed = compare_with_previous(self.PREVIOUS, classes, methods, "t1")
+        self.assertFalse(changed)
+        self.assertEqual(changes["added"], ["X"])
+        self.assertEqual(changes["lastCheck"], "t1")
+        self.assertFalse(has_real_change(diff_scans(self.PREVIOUS, classes, methods, "t1")))
+
+    def test_history_appends_and_trims(self) -> None:
+        path = str(self.root / "history.json")
+        for number in range(55):
+            update_history(path, {"n": number})
+        update_history(path, None)
+        history = read_json(path)
+        self.assertEqual(len(history), 50)
+        self.assertEqual(history[-1], {"n": 54})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -19,7 +19,7 @@ from .java_parser import ParseOptions, parse_java_file
 from .json_files import read_json, write_json
 from .layers import assign_layers, promote_bean_classes
 from .model import ProjectClass
-from .modules import assign_modules
+from .modules import ModuleLayout, assign_modules
 from .output import builtin_method_entry, class_entry, method_entry
 from .parse_cache import ParseCache, options_cache_key
 from .project_files import build_module_of, find_java_files, is_excluded, load_spring_properties, read_build_versions
@@ -54,6 +54,32 @@ class ScanError(Exception):
     """A problem with the scan's input that should stop the scan with a message."""
 
 
+@dataclass
+class ProjectModel:
+    """Everything known about the project once parsing, layering, module grouping and wiring are done."""
+
+    root: str
+    files: List[str]
+    reparsed: int
+    index: ClassIndex
+    layout: ModuleLayout
+    properties: Dict[str, str]
+    values: ValueResolver
+    beans: BeanRegistry
+    builtin_methods: Dict[str, Dict[str, Any]]
+
+
+@dataclass
+class LinkedOutput:
+    """The data.json classes and methods, with the counts of cross links and aspects added to them."""
+
+    classes: Dict[str, Any]
+    methods: Dict[str, Any]
+    links: Dict[str, int]
+    advice_count: int
+    advised_count: int
+
+
 def scan(options: ScanOptions) -> Dict[str, Any]:
     """Scan the project and write data.json, cache.json and history.json. Returns the data written."""
     root = os.path.abspath(options.root)
@@ -61,90 +87,109 @@ def scan(options: ScanOptions) -> Dict[str, Any]:
         raise ScanError("Not a folder: " + root)
     output_folder = os.path.join(root, OUTPUT_FOLDER)
     os.makedirs(output_folder, exist_ok=True)
-
-    project = parse_project(
-        root,
-        options,
-        ParseCache(
-            os.path.join(output_folder, "cache.json"),
-            options_cache_key(options.include_snippets, options.snippet_lines),
-        ),
+    cache = ParseCache(
+        os.path.join(output_folder, "cache.json"),
+        options_cache_key(options.include_snippets, options.snippet_lines),
     )
+    model = build_model(root, parse_project(root, options, cache), options)
+    output = build_output(model)
+    data_path = os.path.join(output_folder, "data.json")
+    previous = read_json(data_path, default=None)
+    previous = previous if isinstance(previous, dict) else None
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    changes, changed = compare_with_previous(previous, output.classes, output.methods, now)
+    data = {
+        "meta": _meta(model, output, now),
+        "modules": sorted(model.layout.modules.values(), key=lambda module: (module["group"] or "", module["name"])),
+        "classes": output.classes,
+        "methods": output.methods,
+        "changes": changes,
+    }
+    write_json(data_path, data)
+    update_history(
+        os.path.join(output_folder, "history.json"),
+        _history_entry(data, now) if previous is None or changed else None,
+    )
+    _print_summary(data, output, previous, data_path)
+    return data
+
+
+def build_model(root: str, project: ParsedProject, options: ScanOptions) -> ProjectModel:
+    """Link classes, decide layers and modules, read configuration, wire beans and resolve all calls."""
     index = ClassIndex(project.classes)
     index.link_supertypes()
     assign_layers(index)
-    module_info = assign_modules(list(project.classes.values()), options.group_by, options.base_package)
-    build_modules: List[str] = module_info["build_modules"]  # type: ignore[assignment]
-    properties = load_spring_properties(root, build_modules)
+    layout = assign_modules(list(project.classes.values()), options.group_by, options.base_package)
+    properties = load_spring_properties(root, layout.build_modules)
     values = ValueResolver(index, properties)
     beans = _wire_beans(index, options.beans_file)
     promote_bean_classes(index, beans.created_by)
     call_graph = CallGraphBuilder(index, beans, values)
     call_graph.build()
+    return ProjectModel(
+        root,
+        project.files,
+        project.reparsed,
+        index,
+        layout,
+        properties,
+        values,
+        beans,
+        call_graph.builtin_repository_methods,
+    )
 
-    classes, methods = _output_entries(index, beans, EntryPointReader(values))
+
+def build_output(model: ProjectModel) -> LinkedOutput:
+    """data.json entries for every class and method, plus Feign, messaging and aspect links."""
+    classes, methods = _output_entries(model.index, model.beans, EntryPointReader(model.values))
+    listeners = cross_links.find_listeners(model.index, model.values)
     links = {
         "feign": cross_links.link_feign_clients(classes, methods),
-        "messaging": cross_links.link_messages_to_listeners(methods, cross_links.find_listeners(index, values), index),
+        "messaging": cross_links.link_messages_to_listeners(methods, listeners, model.index),
     }
     advice_count, advised_count, links["aspects"] = aspects.apply_aspects(
-        index, beans.names_of(), set(beans.created_by), methods
+        model.index, model.beans.names_of(), set(model.beans.created_by), methods
     )
-    _add_builtin_methods(call_graph.builtin_repository_methods, classes, methods)
+    _add_builtin_methods(model.builtin_methods, classes, methods)
+    return LinkedOutput(classes, methods, links, advice_count, advised_count)
 
-    previous = read_json(os.path.join(output_folder, "data.json"), default=None)
-    if not isinstance(previous, dict):
-        previous = None
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    changes, changed = compare_with_previous(previous, classes, methods, now)
-    versions = read_build_versions(root, build_modules)
-    multi = len(build_modules) > 1
-    meta = {
-        "project": os.path.basename(root),
-        "root": root,
+
+def _meta(model: ProjectModel, output: LinkedOutput, now: str) -> Dict[str, Any]:
+    build_modules = model.layout.build_modules
+    versions = read_build_versions(model.root, build_modules)
+    return {
+        "project": os.path.basename(model.root),
+        "root": model.root,
         "scannedAt": now,
         "parser": PARSER_VERSION,
-        "javaFiles": len(project.files),
-        "reparsed": project.reparsed,
-        "groups": build_modules if multi else [],
-        "apps": [class_id for class_id, entry in classes.items() if entry["layer"] == "app"],
-        "modes": module_info["modes"],
-        "basePackages": module_info["bases"],
+        "javaFiles": len(model.files),
+        "reparsed": model.reparsed,
+        "groups": build_modules if len(build_modules) > 1 else [],
+        "apps": [class_id for class_id, entry in output.classes.items() if entry["layer"] == "app"],
+        "modes": model.layout.modes,
+        "basePackages": model.layout.bases,
         "springBoot": versions["springBoot"],
         "java": versions["java"],
         "buildTool": versions["buildTool"],
-        "namespace": _ee_namespace(index),
-        "counts": _count_layers(classes),
-        "methods": sum(1 for entry in methods.values() if not entry.get("builtin")),
-        "endpoints": sum(1 for entry in methods.values() if entry.get("endpoint")),
-        "links": links,
-        "properties": len(properties),
+        "namespace": _ee_namespace(model.index),
+        "counts": _count_layers(output.classes),
+        "methods": sum(1 for entry in output.methods.values() if not entry.get("builtin")),
+        "endpoints": sum(1 for entry in output.methods.values() if entry.get("endpoint")),
+        "links": output.links,
+        "properties": len(model.properties),
     }
-    modules: Dict[str, Dict[str, Any]] = module_info["modules"]  # type: ignore[assignment]
-    data = {
-        "meta": meta,
-        "modules": sorted(modules.values(), key=lambda m: (m["group"] or "", m["name"])),
-        "classes": classes,
-        "methods": methods,
-        "changes": changes,
+
+
+def _history_entry(data: Dict[str, Any], now: str) -> Dict[str, Any]:
+    changes = data["changes"]
+    return {
+        "at": now,
+        "classes": len(data["classes"]),
+        "methods": data["meta"]["methods"],
+        "added": len(changes["added"]),
+        "changed": len(changes["changed"]),
+        "removed": len(changes["removed"]),
     }
-    data_path = os.path.join(output_folder, "data.json")
-    write_json(data_path, data)
-    update_history(
-        os.path.join(output_folder, "history.json"),
-        {
-            "at": now,
-            "classes": len(classes),
-            "methods": meta["methods"],
-            "added": len(changes["added"]),
-            "changed": len(changes["changed"]),
-            "removed": len(changes["removed"]),
-        }
-        if previous is None or changed
-        else None,
-    )
-    _print_summary(data, len(modules), advice_count, advised_count, previous, data_path)
-    return data
 
 
 def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedProject:
@@ -242,19 +287,15 @@ def _count_layers(classes: Dict[str, Any]) -> Dict[str, int]:
 
 
 def _print_summary(
-    data: Dict[str, Any],
-    module_count: int,
-    advice_count: int,
-    advised_count: int,
-    previous: Optional[Dict[str, Any]],
-    data_path: str,
+    data: Dict[str, Any], output: LinkedOutput, previous: Optional[Dict[str, Any]], data_path: str
 ) -> None:
     meta = data["meta"]
     changes = data["changes"]
     build_modules = f" in {len(meta['groups'])} build modules" if meta["groups"] else ""
     print(
         f"Scanned {meta['javaFiles']} Java files ({meta['reparsed']} re-parsed), {len(data['classes'])} classes, "
-        f"{meta['methods']} functions, {meta['endpoints']} API endpoints, {module_count} modules{build_modules}."
+        f"{meta['methods']} functions, {meta['endpoints']} API endpoints, "
+        f"{len(data['modules'])} modules{build_modules}."
     )
     print(f"Spring Boot {meta['springBoot'] or '?'}, Java {meta['java'] or '?'}, {meta['namespace'] or '?'} imports.")
     if meta["links"]["feign"]:
@@ -264,8 +305,8 @@ def _print_summary(
             f"Linked {meta['links']['messaging']} message/event sends to their listeners "
             "(Kafka, JMS, RabbitMQ, Spring events)."
         )
-    if advice_count:
-        print(f"Found {advice_count} aspect advice(s) wrapping {advised_count} functions.")
+    if output.advice_count:
+        print(f"Found {output.advice_count} aspect advice(s) wrapping {output.advised_count} functions.")
     if previous:
         print(
             f"Changes since last scan: {len(changes['addedClasses'])} new classes, "

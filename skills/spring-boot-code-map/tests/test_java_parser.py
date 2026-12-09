@@ -1,0 +1,240 @@
+"""Unit tests for code_map.java_parser: types, fields, methods, calls, snippets."""
+
+from __future__ import annotations
+
+import unittest
+
+from support import java, parse_class
+
+from code_map.java_parser import (
+    LineIndex,
+    ParseOptions,
+    find_calls,
+    local_variable_types,
+    make_snippet,
+    parse_java_file,
+    parse_parameters,
+    split_supertypes,
+)
+from code_map.java_source import mask_source
+
+SERVICE = """
+package com.acme.orders;
+
+import com.acme.shared.Money;
+import java.util.*;
+
+/** Handles orders. */
+@Service("orders")
+public class OrderService extends BaseService implements Api, Audited<Order> {
+    private static final String TOPIC = "orders.v1";
+    @Autowired
+    private final OrderRepository repository;
+    private int a, b;
+
+    public OrderService(OrderRepository repository) {
+        this.repository = repository;
+    }
+
+    /** Places an order. */
+    @Transactional
+    public <T extends Money> Order place(final Long id, @Valid List<Item> items, String... tags) throws IOException {
+        Order order = repository.findById(id).orElseThrow();
+        var copy = new Order();
+        items.forEach(this::check);
+        save(order, "x");
+        return order;
+    }
+
+    abstract void check(Item item);
+}
+"""
+
+
+class TypeDeclarationTest(unittest.TestCase):
+    def test_class_header(self) -> None:
+        record = parse_class(SERVICE)
+        self.assertEqual(record["fqcn"], "com.acme.orders.OrderService")
+        self.assertEqual(record["package"], "com.acme.orders")
+        self.assertEqual(record["imports"], ["com.acme.shared.Money", "java.util.*"])
+        self.assertEqual(record["kind"], "class")
+        self.assertEqual(record["annotations"], [["Service", '"orders"']])
+        self.assertEqual(record["extends"], "BaseService")
+        self.assertEqual(record["implements"], ["Api", "Audited<Order>"])
+        self.assertEqual(record["doc"], "Handles orders.")
+        self.assertEqual(record["line"], 8)
+        self.assertEqual(len(record["hash"]), 16)
+
+    def test_split_supertypes_for_interface_and_class(self) -> None:
+        self.assertEqual(split_supertypes("extends A, B<C, D>", "interface"), (None, ["A", "B<C, D>"]))
+        self.assertEqual(split_supertypes("extends A implements B permits C", "class"), ("A", ["B"]))
+        self.assertEqual(split_supertypes("<T>", "class"), (None, []))
+
+    def test_nested_types_get_qualified_names(self) -> None:
+        classes = parse_java_file(
+            java("""
+            package p;
+            public class Outer {
+                static class Inner { class Deep {} }
+                enum Mode { A, B }
+                record Point(int x, int y) {}
+                @interface Marker {}
+            }
+            interface Other {}
+        """),
+            "Outer.java",
+            ParseOptions(),
+        )["classes"]
+        self.assertEqual(
+            [(c["name"], c["kind"], c["outer_class"]) for c in classes],
+            [
+                ("Outer", "class", None),
+                ("Outer.Inner", "class", "Outer"),
+                ("Outer.Inner.Deep", "class", "Outer.Inner"),
+                ("Outer.Mode", "enum", "Outer"),
+                ("Outer.Point", "record", "Outer"),
+                ("Outer.Marker", "annotation", "Outer"),
+                ("Other", "interface", None),
+            ],
+        )
+
+    def test_class_literal_and_strings_are_not_declarations(self) -> None:
+        classes = parse_java_file(
+            java("""
+            class A { Object t = B.class; String s = "class Fake {}"; }
+        """),
+            "A.java",
+            ParseOptions(),
+        )["classes"]
+        self.assertEqual([c["name"] for c in classes], ["A"])
+
+    def test_class_hash_changes_with_method_body(self) -> None:
+        before = parse_class("class A { int f() { return 1; } }")
+        after = parse_class("class A { int f() { return 2; } }")
+        self.assertNotEqual(before["hash"], after["hash"])
+        self.assertNotEqual(before["methods"][0]["hash"], after["methods"][0]["hash"])
+
+
+class FieldTest(unittest.TestCase):
+    def test_fields_with_constants_and_annotations(self) -> None:
+        fields = {f["name"]: f for f in parse_class(SERVICE)["fields"]}
+        self.assertEqual(fields["TOPIC"]["constant_value"], "orders.v1")
+        self.assertTrue(fields["TOPIC"]["is_static"])
+        self.assertEqual(fields["repository"]["type"], "OrderRepository")
+        self.assertEqual(fields["repository"]["annotations"], ["Autowired"])
+        self.assertFalse(fields["repository"]["is_static"])
+
+    def test_multi_declaration_keeps_last_name(self) -> None:
+        # Known limit: "int a, b;" is recorded once, as field b.
+        self.assertIn("b", [f["name"] for f in parse_class(SERVICE)["fields"]])
+
+    def test_field_initialised_with_block_is_one_field(self) -> None:
+        record = parse_class('class A { Map<String, Integer> m = new HashMap<>() {{ put("a", 1); }}; int x; }')
+        self.assertEqual([f["name"] for f in record["fields"]], ["m", "x"])
+        self.assertEqual(record["methods"], [])
+
+    def test_value_annotation_arguments_are_kept(self) -> None:
+        field = parse_class('class A { @Value("${q}") private String queue; }')["fields"][0]
+        self.assertEqual(field["annotation_args"], {"Value": '"${q}"'})
+        self.assertIsNone(field["constant_value"])
+
+
+class MethodTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.methods = {m["name"]: m for m in parse_class(SERVICE)["methods"]}
+
+    def test_constructor(self) -> None:
+        constructor = self.methods["<init>"]
+        self.assertTrue(constructor["is_constructor"])
+        self.assertEqual(constructor["return_type"], "")
+        self.assertEqual(constructor["params"], [{"type": "OrderRepository", "name": "repository"}])
+
+    def test_method_signature_and_doc(self) -> None:
+        place = self.methods["place"]
+        self.assertEqual(place["return_type"], "Order")
+        self.assertEqual(place["modifiers"], ["public"])
+        # Parameter annotations (@Valid) are currently listed with the method's own annotations.
+        self.assertEqual(place["annotations"], [["Transactional", ""], ["Valid", ""]])
+        self.assertEqual(place["doc"], "Places an order.")
+        self.assertEqual([p["type"] for p in place["params"]], ["Long", "List<Item>", "String[]"])
+        self.assertFalse(place["is_abstract"])
+        self.assertEqual((place["line"], place["end_line"]), (19, 26))  # from @Transactional to the closing brace
+
+    def test_snippet_starts_after_javadoc(self) -> None:
+        self.assertTrue(self.methods["place"]["snippet"].startswith("@Transactional\npublic <T extends Money>"))
+
+    def test_abstract_method(self) -> None:
+        check = self.methods["check"]
+        self.assertTrue(check["is_abstract"])
+        self.assertEqual(check["calls"], [])
+
+    def test_locals_and_created_types(self) -> None:
+        place = self.methods["place"]
+        self.assertEqual(place["local_types"], {"order": "Order", "copy": "Order"})
+        self.assertEqual(place["created_types"], ["Order"])
+
+    def test_calls_in_body(self) -> None:
+        calls = [(c["receiver"], c["method"], c["arg_count"]) for c in self.methods["place"]["calls"]]
+        # Known limit: a call chained on a call result (findById(id).orElseThrow()) is not recorded.
+        self.assertEqual(
+            calls, [("repository", "findById", 1), ("items", "forEach", 1), ("this", "check", -1), (None, "save", 2)]
+        )
+
+    def test_statements_are_not_methods(self) -> None:
+        record = parse_class("class A { static { init(); } { other(); } int x = compute(); }")
+        self.assertEqual(record["methods"], [])
+
+    def test_enum_constants_with_bodies(self) -> None:
+        record = parse_class("""
+            enum Status {
+                NEW("n") { boolean last() { return false; } },
+                DONE("d") { boolean last() { return true; } };
+                private final String code;
+                Status(String code) { this.code = code; }
+                abstract boolean last();
+                String code() { return code; }
+            }
+        """)
+        self.assertEqual([m["name"] for m in record["methods"]], ["<init>", "last", "code"])
+        self.assertEqual([f["name"] for f in record["fields"]], ["code"])
+
+    def test_options_disable_and_cut_snippets(self) -> None:
+        source = java("class A {\n    void f() {\n        a();\n        b();\n        c();\n    }\n}\n")
+        without = parse_java_file(source, "A.java", ParseOptions(include_snippets=False))["classes"][0]
+        self.assertNotIn("snippet", without["methods"][0])
+        short = parse_java_file(source, "A.java", ParseOptions(snippet_lines=2))["classes"][0]
+        self.assertEqual(short["methods"][0]["snippet"], "void f() {\n    a();\n    // ... (3 more lines)")
+
+
+class HelperTest(unittest.TestCase):
+    def test_parse_parameters(self) -> None:
+        self.assertEqual(
+            parse_parameters('@RequestParam(name = "q", required = false) final String q, Map<String, List<X>> m'),
+            [{"type": "String", "name": "q"}, {"type": "Map<String, List<X>>", "name": "m"}],
+        )
+        self.assertEqual(parse_parameters(""), [])
+
+    def test_make_snippet_removes_common_indent(self) -> None:
+        self.assertEqual(make_snippet("void f() {\n        a();\n    }", 80), "void f() {\n    a();\n}")
+        self.assertIsNone(make_snippet("", 80))
+
+    def test_local_variable_types(self) -> None:
+        body = "{ List<Order> all = load(); for (Item item : items) {} try {} catch (IOException e) {} }"
+        self.assertEqual(local_variable_types(body), {"all": "List<Order>", "item": "Item", "e": "IOException"})
+
+    def test_find_calls_reads_arguments_and_string_literal(self) -> None:
+        masked = mask_source('{ kafka.send("topic", key, build(a, b)); new Foo(x); }')
+        calls = find_calls(masked.code_only, masked.without_comments, 0, LineIndex(masked.original))
+        send = calls[0]
+        self.assertEqual((send["receiver"], send["method"], send["arg_count"]), ("kafka", "send", 3))
+        self.assertEqual(send["first_string"], "topic")
+        self.assertEqual(send["args"], ['"topic"', "key", "build(a, b)"])
+        self.assertEqual([c["method"] for c in calls], ["send", "build"])  # constructor call is not a method call
+
+    def test_line_index(self) -> None:
+        lines = LineIndex("a\nb\nc")
+        self.assertEqual([lines.line_of(i) for i in (0, 1, 2, 4)], [1, 1, 2, 3])
+
+
+if __name__ == "__main__":
+    unittest.main()

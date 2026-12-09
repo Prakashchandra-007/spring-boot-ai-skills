@@ -8,8 +8,17 @@ extend-exclude = ["scripts/describe.py", "scripts/build.py", "tests/fixtures"]
 select = ["E", "F", "W", "B", "I", "N", "UP", "SIM", "C90", "PL", "RUF"]
 ignore = [
     "UP006", "UP007", "UP035", "UP045",  # keep typing.List / Optional: the scripts must run on Python 3.8
+    "SIM905",  # long word lists read better as one split string than one quoted word per line
     "PLR2004",  # small literal numbers (limits, indexes) are clearer inline than as constants
 ]
+
+[lint.isort]
+known-first-party = ["code_map"]
+# Test helpers put scripts/ on sys.path, so they must be imported before code_map.
+section-order = ["future", "standard-library", "third-party", "test-support", "first-party", "local-folder"]
+
+[lint.isort.sections]
+"test-support" = ["support", "scan_runner"]
 
 [lint.mccabe]
 max-complexity = 12
@@ -21,4 +30,4 @@ max-returns = 8
 max-statements = 50
 
 [lint.per-file-ignores]
-"tests/*" = ["PLR0913"]
+"tests/*" = ["PLR0913", "RUF012", "E501"]  # test tables hold long Java snippets
