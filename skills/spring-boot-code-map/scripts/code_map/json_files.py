@@ -19,14 +19,14 @@ def read_json(path: str, default: Any = None) -> Any:
         return default
 
 
-def write_json(path: str, value: Any, indent: Optional[int] = None) -> None:
+def write_json(path: str, value: Any, indent: Optional[int] = None, sort_keys: bool = False) -> None:
     """Write JSON atomically: to a temporary file first, then renamed over ``path``.
 
     An interrupted scan therefore never leaves a half-written data.json behind. ``json.dumps`` is
     used rather than ``json.dump`` because it runs the C encoder, several times faster on large maps.
     """
     separators = None if indent is not None else (",", ":")
-    text = json.dumps(value, indent=indent, separators=separators)
+    text = json.dumps(value, indent=indent, separators=separators, sort_keys=sort_keys)
     folder = os.path.dirname(path) or "."
     handle, temporary = tempfile.mkstemp(dir=folder, prefix=".tmp-", suffix=".json")
     try:

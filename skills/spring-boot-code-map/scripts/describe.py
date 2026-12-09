@@ -1,296 +1,245 @@
 #!/usr/bin/env python3
-"""
-Spring Boot code map - description helper (stdlib only, offline).
+"""Spring Boot code map: manage the plain-English descriptions in .project-map/descriptions.json.
 
-Keeps .project-map/descriptions.json: one plain-English description per class, function, module and
-for the whole app. Each description remembers the code hash it was written for, so after a re-scan
-only new or changed code shows up as pending.
+Each description remembers the code hash it was written for, so after a re-scan only new or changed
+code shows up as pending.
 
 Commands:
-  status   <root>                          counts: described / pending / out of date
-  pending  <root> [--limit 40] [--scope core|all]
-                                           writes .project-map/pending.json (a batch to describe)
-  apply    <root> [--file answers.json]    merges {"id": "description", ...} into descriptions.json
-  endpoints <root>                         lists every API endpoint and its handler
-  trace    <root> <text> [--depth 6]       prints the call tree of a function (match by id substring)
+  status    <root>                         counts: described / new / out of date
+  pending   <root> [--limit 40] [--scope core|all]
+                                           writes .project-map/pending.json (the next batch to describe)
+  apply     <root> [--file answers.json]   merges {"id": "description", ...} into descriptions.json
+  endpoints <root>                         lists every API endpoint, job and listener with its function
+  trace     <root> <text> [--depth 6]      prints the call tree of a function (matched by id substring)
 """
+
+from __future__ import annotations
+
 import argparse
-import hashlib
-import json
 import os
 import re
 import sys
+from typing import AbstractSet, Any, Callable, Dict, List
 
-OUT_DIR = ".project-map"
-CORE_LAYERS = {"controller", "service", "listener", "scheduler", "client", "security", "errorhandler", "component", "aspect"}
-NO_METHOD_LAYERS = {"entity", "model", "exception"}
+from code_map.descriptions import (
+    Descriptions,
+    ScanData,
+    call_note,
+    description_targets,
+    next_batch,
+    pending_item,
+    progress,
+    short_id,
+)
+from code_map.json_files import read_json, write_json
 
-
-def load(root):
-    out = os.path.join(root, OUT_DIR)
-    dp = os.path.join(out, "data.json")
-    if not os.path.isfile(dp):
-        sys.exit("No scan found. Run scan.py first.")
-    data = json.load(open(dp, encoding="utf-8"))
-    desc_p = os.path.join(out, "descriptions.json")
-    desc = json.load(open(desc_p, encoding="utf-8")) if os.path.isfile(desc_p) else {}
-    return out, data, desc, desc_p
-
-
-def short(mid):
-    cls, rest = mid.split("#", 1)
-    return cls.split(".")[-1] + "." + rest.split("(")[0]
-
-
-def note(c):
-    """Short text for how a call is made, when it isn't a plain method call."""
-    bits = []
-    if c.get("via"):
-        bits.append("via %s %s" % (c["via"], c.get("topic") or ""))
-    if c.get("remote"):
-        bits.append("over HTTP to another service")
-    if c.get("maybe"):
-        bits.append("one of %s implementations" % c.get("of"))
-    if c.get("selfCall"):
-        bits.append("same-class call: %s NOT applied" % ", ".join(c["selfCall"]))
-    return (" [" + "; ".join(b.strip() for b in bits) + "]") if bits else ""
+OUTPUT_FOLDER = ".project-map"
+SCOPES = ("core", "all")
+# Calls left out of a trace: they only read or build data and would bury the interesting calls.
+DATA_CLASS_LAYERS = ("model", "entity")
+DATA_ACCESSOR_NAME = re.compile(r"^(get|set|is|has)[A-Z]|^(builder|build|of|valueOf|values|toString|equals|hashCode)$")
 
 
-def is_trivial(m, data):
-    if m.get("builtin"):
-        return True
-    n = m["name"]
-    span = (m.get("endLine") or m["line"]) - m["line"]
-    if n in ("equals", "hashCode", "toString", "main"):
-        return True
-    if re.match(r"^(get|set|is|has|with)[A-Z]", n) and span <= 3:
-        snip = m.get("snippet") or ""
-        body = snip[snip.find("{") + 1:snip.rfind("}")] if "{" in snip else ""
-        if re.fullmatch(r"\s*(return\s+(this\.)?\w+\s*;|this\.\w+\s*=\s*\w+\s*;(\s*return\s+this\s*;)?)\s*", body) or \
-                (not snip and data["classes"].get(m["cls"], {}).get("layer") not in CORE_LAYERS):
-            return True
-    if m.get("ctor") and span <= 6:
-        return True
-    cls = data["classes"].get(m["cls"], {})
-    if cls.get("layer") in NO_METHOD_LAYERS:
-        return True
-    if cls.get("kind") == "interface" and cls.get("implementedBy"):
-        return True  # described on the implementation
-    return False
+class ProjectMap:
+    """The scan result and the descriptions of one project."""
+
+    def __init__(self, root: str) -> None:
+        self.folder = os.path.join(root, OUTPUT_FOLDER)
+        data = read_json(os.path.join(self.folder, "data.json"))
+        if data is None:
+            sys.exit("No scan found. Run scan.py first.")
+        self.data: ScanData = data
+        self.descriptions_path = os.path.join(self.folder, "descriptions.json")
+        self.descriptions: Descriptions = read_json(self.descriptions_path, {})
 
 
-def module_hash(data, mid):
-    ids = sorted(c for c, v in data["classes"].items() if v["module"] == mid)
-    return hashlib.sha1("|".join(ids).encode()).hexdigest()[:16]
+def show_status(args: argparse.Namespace) -> None:
+    project = ProjectMap(args.root)
+    for scope in SCOPES:
+        state = progress(project.data, project.descriptions, scope)
+        print(
+            f"{scope:<4} scope: {state.done} described, {len(state.missing)} new to describe, "
+            f"{len(state.outdated)} out of date (code changed)"
+        )
 
 
-def app_hash(data):
-    return hashlib.sha1("|".join(sorted(m["id"] for m in data["modules"])).encode()).hexdigest()[:16]
-
-
-def targets(data, scope):
-    """All (id, kind, hash) that should have a description, in the order they should be written."""
-    cls_items, meth_items = [], []
-    for cid, c in data["classes"].items():
-        if c["layer"] == "app":
-            continue
-        cls_items.append((cid, "class", c["hash"], c["layer"]))
-    layer_rank = {l: i for i, l in enumerate(["controller", "listener", "scheduler", "service", "client",
-                                              "component", "aspect", "security", "errorhandler", "repository", "mapper",
-                                              "config", "util", "other"])}
-    for mid, m in data["methods"].items():
-        if is_trivial(m, data):
-            continue
-        c = data["classes"][m["cls"]]
-        if scope == "core":
-            if c["layer"] not in CORE_LAYERS:
-                continue
-            span = (m.get("endLine") or m["line"]) - m["line"]
-            if "private" in m["mods"] and span < 5:
-                continue
-        meth_items.append((mid, "function", m["hash"], c["layer"]))
-    cls_items.sort(key=lambda x: (layer_rank.get(x[3], 20), x[0]))
-    meth_items.sort(key=lambda x: (0 if data["methods"][x[0]].get("endpoint") or data["methods"][x[0]].get("trigger") else 1,
-                                   layer_rank.get(x[3], 20), x[0]))
-    mods = [("module:" + m["id"], "module", module_hash(data, m["id"]), "") for m in data["modules"]]
-    return [(i, k, h) for i, k, h, _ in cls_items + meth_items] + [(i, k, h) for i, k, h, _ in mods] + \
-           [("app", "app", app_hash(data))]
-
-
-def state(data, desc, scope):
-    todo, stale, done = [], [], 0
-    for i, k, h in targets(data, scope):
-        d = desc.get(i)
-        if not d:
-            todo.append((i, k, h))
-        elif d.get("hash") != h:
-            stale.append((i, k, h))
-        else:
-            done += 1
-    return todo, stale, done
-
-
-def item_payload(data, desc, i, k):
-    if k == "class":
-        c = data["classes"][i]
-        return {"id": i, "kind": "class", "layer": c["layer"], "type": c["kind"], "annotations": c["anns"],
-                "annotationArgs": c.get("annArgs", {}), "javadoc": c.get("doc") or None,
-                "extends": c.get("extends"), "implements": c.get("implements"),
-                "fields": ["%s %s" % (f["type"], f["name"]) for f in c["fields"]][:40],
-                "functions": [data["methods"][m]["name"] for m in c["methods"] if m in data["methods"]][:60],
-                "file": c["file"]}
-    if k == "function":
-        m = data["methods"][i]
-        return {"id": i, "kind": "function", "class": data["classes"][m["cls"]]["name"],
-                "classLayer": data["classes"][m["cls"]]["layer"],
-                "signature": "%s %s(%s)" % (m["ret"], m["name"], ", ".join("%s %s" % (p["type"], p["name"]) for p in m["params"])),
-                "annotations": m.get("annArgs") or m["anns"], "endpoint": m.get("endpoint"),
-                "trigger": m.get("trigger"), "javadoc": m.get("doc") or None,
-                "calls": [short(c["to"]) + note(c) for c in m["calls"]],
-                "wrappedByAspects": [short(x) for x in m.get("advisedBy", [])] or None,
-                "aspectWraps": ("%d functions, e.g. %s" % (m["advises"], ", ".join(short(x) for x in m.get("advisesSample", [])[:8]))) if m.get("advises") else None,
-                "outside": ["%s.%s %s" % (e["type"], e["call"], e.get("target") or "") for e in m.get("ext", [])],
-                "code": m.get("snippet", "")[:4000]}
-    if k == "module":
-        mid = i.split(":", 1)[1]
-        cls = [c for c in data["classes"].values() if c["module"] == mid]
-        return {"id": i, "kind": "module", "classes": [{"name": c["name"], "layer": c["layer"],
-                                                        "description": (desc.get(c["id"]) or {}).get("text")} for c in cls]}
-    return {"id": "app", "kind": "app", "project": data["meta"]["project"],
-            "modules": [{"name": m["name"], "description": (desc.get("module:" + m["id"]) or {}).get("text")}
-                        for m in data["modules"]],
-            "endpoints": data["meta"]["endpoints"]}
-
-
-def cmd_status(a):
-    out, data, desc, _ = load(a.root)
-    for scope in ("core", "all"):
-        todo, stale, done = state(data, desc, scope)
-        print("%-4s scope: %d described, %d new to describe, %d out of date (code changed)" % (scope, done, len(todo), len(stale)))
-
-
-def cmd_pending(a):
-    out, data, desc, _ = load(a.root)
-    todo, stale, done = state(data, desc, a.scope)
-    queue = stale + todo
-    # modules and app go last: they need class descriptions first
-    first = [q for q in queue if q[1] in ("class", "function")]
-    later = [q for q in queue if q[1] not in ("class", "function")]
-    batch = (first[:a.limit]) if first else later[:a.limit]
-    items = [item_payload(data, desc, i, k) for i, k, h in batch]
-    for it, (i, k, h) in zip(items, batch):
-        if i in desc:
-            it["previousDescription"] = desc[i].get("text")
-    pp = os.path.join(out, "pending.json")
-    json.dump({"remaining_after_this_batch": len(queue) - len(batch), "items": items}, open(pp, "w", encoding="utf-8"), indent=1)
-    print("%d items in this batch (%d out of date), %d more after it. Wrote %s" %
-          (len(batch), sum(1 for b in batch if b in stale), len(queue) - len(batch), pp))
+def write_pending(args: argparse.Namespace) -> None:
+    project = ProjectMap(args.root)
+    state = progress(project.data, project.descriptions, args.scope)
+    batch = next_batch(state, args.limit)
+    items = []
+    for target in batch:
+        item = pending_item(project.data, project.descriptions, target)
+        if target.id in project.descriptions:
+            item["previousDescription"] = project.descriptions[target.id].get("text")
+        items.append(item)
+    remaining = len(state.outdated) + len(state.missing) - len(batch)
+    pending_path = os.path.join(project.folder, "pending.json")
+    write_json(pending_path, {"remaining_after_this_batch": remaining, "items": items}, indent=1)
+    outdated = sum(1 for target in batch if target in state.outdated)
+    print(f"{len(batch)} items in this batch ({outdated} out of date), {remaining} more after it. Wrote {pending_path}")
     if not batch:
-        print("Nothing to describe - all done for scope '%s'." % a.scope)
+        print(f"Nothing to describe - all done for scope '{args.scope}'.")
 
 
-def cmd_apply(a):
-    out, data, desc, desc_p = load(a.root)
-    fp = a.file or os.path.join(out, "answers.json")
-    if not os.path.isfile(fp):
-        sys.exit("No answers file at " + fp)
-    ans = json.load(open(fp, encoding="utf-8"))
-    hashes = {i: h for i, k, h in targets(data, "all")}
-    ok, bad = 0, []
-    for i, text in ans.items():
+def apply_answers(args: argparse.Namespace) -> None:
+    project = ProjectMap(args.root)
+    answers_path = args.file or os.path.join(project.folder, "answers.json")
+    answers = read_json(answers_path)
+    if not isinstance(answers, dict):
+        sys.exit(f"No answers file at {answers_path}, or it is not a JSON object.")
+    data = project.data
+    hashes = {target.id: target.hash for target in description_targets(data, "all")}
+    saved, unknown = 0, []
+    for item_id, text in answers.items():
         if not isinstance(text, str) or not text.strip():
             continue
-        if i in hashes:
-            h = hashes[i]
-        elif i in data["methods"]:
-            h = data["methods"][i]["hash"]
-        elif i in data["classes"]:
-            h = data["classes"][i]["hash"]
-        else:
-            bad.append(i)
+        # Trivial functions and classes are not targets but may still be described on request.
+        code = data["methods"].get(item_id) or data["classes"].get(item_id) or {}
+        code_hash = hashes.get(item_id) or code.get("hash")
+        if code_hash is None:
+            unknown.append(item_id)
             continue
-        desc[i] = {"text": " ".join(text.split()), "hash": h}
-        ok += 1
-    json.dump(desc, open(desc_p, "w", encoding="utf-8"), indent=0, sort_keys=True)
-    if fp.endswith("answers.json"):
-        os.remove(fp)
-    print("Saved %d descriptions." % ok + (" Unknown ids skipped: %s" % ", ".join(bad[:10]) if bad else ""))
-    todo, stale, done = state(data, desc, a.scope)
-    print("Remaining in '%s' scope: %d new, %d out of date." % (a.scope, len(todo), len(stale)))
+        project.descriptions[item_id] = {"text": " ".join(text.split()), "hash": code_hash}
+        saved += 1
+    write_json(project.descriptions_path, project.descriptions, indent=0, sort_keys=True)
+    if args.file is None:
+        os.remove(answers_path)  # the default answers file is a one-batch hand-over
+    skipped = f" Unknown ids skipped: {', '.join(unknown[:10])}" if unknown else ""
+    print(f"Saved {saved} descriptions.{skipped}")
+    state = progress(data, project.descriptions, args.scope)
+    print(f"Remaining in '{args.scope}' scope: {len(state.missing)} new, {len(state.outdated)} out of date.")
 
 
-def cmd_endpoints(a):
-    out, data, desc, _ = load(a.root)
-    rows = [(m["endpoint"]["path"], m["endpoint"]["verb"], mid) for mid, m in data["methods"].items() if m.get("endpoint")]
-    for path, verb, mid in sorted(rows):
-        print("%-7s %-45s %s" % (verb, path, mid))
-    trig = [(m["trigger"]["kind"], m["trigger"]["detail"], mid) for mid, m in data["methods"].items() if m.get("trigger")]
-    if trig:
+def list_endpoints(args: argparse.Namespace) -> None:
+    methods = ProjectMap(args.root).data["methods"]
+    endpoints = sorted(
+        (method["endpoint"]["path"], method["endpoint"]["verb"], method_id)
+        for method_id, method in methods.items()
+        if method.get("endpoint")
+    )
+    for path, verb, method_id in endpoints:
+        print(f"{verb:<7} {path:<45} {method_id}")
+    triggers = sorted(
+        (method["trigger"]["kind"], method["trigger"]["detail"], method_id)
+        for method_id, method in methods.items()
+        if method.get("trigger")
+    )
+    if triggers:
         print("\nTriggered automatically:")
-        for k, d, mid in sorted(trig):
-            print("%-10s %-35s %s" % (k, d[:35], mid))
+        for kind, detail, method_id in triggers:
+            print(f"{kind:<10} {detail[:35]:<35} {method_id}")
 
 
-def cmd_trace(a):
-    out, data, desc, _ = load(a.root)
-    hits = [mid for mid in data["methods"] if a.text in mid]
-    if not hits:
-        sys.exit("No function id contains: " + a.text)
-    if len(hits) > 1 and not any(h == a.text for h in hits):
-        exact = [h for h in hits if h.split("#")[1].startswith(a.text.split("#")[-1].split("(")[0] + "(")]
-        if len(hits) > 1 and len(exact) != 1:
-            print("Several matches, be more specific:")
-            for h in hits[:30]:
-                print("  " + h)
-            return
-        hits = exact
-    root_id = hits[0] if a.text not in data["methods"] else a.text
+def find_trace_start(methods: Dict[str, Any], text: str) -> List[str]:
+    """Function ids matching ``text``: an exact id, the only id containing it, or the only same-named function."""
+    if text in methods:
+        return [text]
+    matches = [method_id for method_id in methods if text in method_id]
+    if len(matches) > 1:
+        name = text.rpartition("#")[2].partition("(")[0]
+        same_name = [method_id for method_id in matches if method_id.partition("#")[2].startswith(name + "(")]
+        if len(same_name) == 1:
+            return same_name
+    return matches
 
-    def walk(mid, depth, path, how=""):
-        m = data["methods"].get(mid)
-        if not m:
+
+class CallTreePrinter:
+    """Prints what a function calls, depth first, with descriptions, aspects and outside calls."""
+
+    def __init__(self, project: ProjectMap, max_depth: int) -> None:
+        self.methods = project.data["methods"]
+        self.classes = project.data["classes"]
+        self.descriptions = project.descriptions
+        self.max_depth = max_depth
+
+    def print_tree(self, method_id: str, depth: int = 0, path: AbstractSet[str] = frozenset(), how: str = "") -> None:
+        method = self.methods.get(method_id)
+        if not method:
             return
-        d = (desc.get(mid) or {}).get("text") or m.get("doc") or ""
-        tag = ""
-        if m.get("endpoint"):
-            tag = " [%s %s]" % (m["endpoint"]["verb"], m["endpoint"]["path"])
-        if m.get("trigger"):
-            tag = " [%s: %s]" % (m["trigger"]["kind"], m["trigger"]["detail"])
-        print("  " * depth + "- " + mid + tag + how + (("  -- " + d[:120]) if d else ""))
-        for adv in m.get("advisedBy", []):
-            print("  " * (depth + 1) + "~ wrapped by aspect " + short(adv))
-        for e in m.get("ext", []):
-            print("  " * (depth + 1) + "=> outside: %s.%s %s" % (e["type"], e["call"], e.get("target") or ""))
-        if depth >= a.depth:
-            if m["calls"]:
-                print("  " * (depth + 1) + "...")
+        indent = "  " * (depth + 1)
+        print("  " * depth + "- " + method_id + self._entry_label(method) + how + self._summary(method_id, method))
+        for aspect in method.get("advisedBy", []):
+            print(indent + "~ wrapped by aspect " + short_id(aspect))
+        for ext in method.get("ext", []):
+            print(indent + f"=> outside: {ext['type']}.{ext['call']} {ext.get('target') or ''}")
+        if depth >= self.max_depth:
+            if method["calls"]:
+                print(indent + "...")
             return
-        for c in m["calls"]:
-            t = data["methods"].get(c["to"])
-            if t and data["classes"][t["cls"]]["layer"] in ("model", "entity") and re.match(r"^(get|set|is|has)[A-Z]|^(builder|build|of|valueOf|values|toString|equals|hashCode)$", t["name"]):
+        path = path | {method_id}
+        for call in method["calls"]:
+            if self._is_data_accessor(call["to"]):
                 continue
-            if c["to"] in path:
-                print("  " * (depth + 1) + "- " + c["to"] + note(c) + "  (recursive, see above)")
-                continue
-            walk(c["to"], depth + 1, path | {c["to"]}, note(c))
+            if call["to"] in path:
+                print(indent + "- " + call["to"] + call_note(call) + "  (recursive, see above)")
+            else:
+                self.print_tree(call["to"], depth + 1, path, call_note(call))
 
-    walk(root_id, 0, {root_id})
+    def _summary(self, method_id: str, method: Dict[str, Any]) -> str:
+        text = (self.descriptions.get(method_id) or {}).get("text") or method.get("doc") or ""
+        return "  -- " + text[:120] if text else ""
+
+    @staticmethod
+    def _entry_label(method: Dict[str, Any]) -> str:
+        if method.get("trigger"):
+            return f" [{method['trigger']['kind']}: {method['trigger']['detail']}]"
+        if method.get("endpoint"):
+            return f" [{method['endpoint']['verb']} {method['endpoint']['path']}]"
+        return ""
+
+    def _is_data_accessor(self, method_id: str) -> bool:
+        target = self.methods.get(method_id)
+        return bool(
+            target
+            and self.classes[target["cls"]]["layer"] in DATA_CLASS_LAYERS
+            and DATA_ACCESSOR_NAME.match(target["name"])
+        )
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("status"); p.add_argument("root"); p.set_defaults(f=cmd_status)
-    p = sub.add_parser("pending"); p.add_argument("root"); p.add_argument("--limit", type=int, default=40)
-    p.add_argument("--scope", default="core", choices=["core", "all"]); p.set_defaults(f=cmd_pending)
-    p = sub.add_parser("apply"); p.add_argument("root"); p.add_argument("--file")
-    p.add_argument("--scope", default="core", choices=["core", "all"]); p.set_defaults(f=cmd_apply)
-    p = sub.add_parser("endpoints"); p.add_argument("root"); p.set_defaults(f=cmd_endpoints)
-    p = sub.add_parser("trace"); p.add_argument("root"); p.add_argument("text"); p.add_argument("--depth", type=int, default=6)
-    p.set_defaults(f=cmd_trace)
-    a = ap.parse_args()
-    a.root = os.path.abspath(a.root)
-    a.f(a)
+def print_trace(args: argparse.Namespace) -> None:
+    project = ProjectMap(args.root)
+    matches = find_trace_start(project.data["methods"], args.text)
+    if not matches:
+        sys.exit("No function id contains: " + args.text)
+    if len(matches) > 1:
+        print("Several matches, be more specific:")
+        for method_id in matches[:30]:
+            print("  " + method_id)
+        return
+    CallTreePrinter(project, args.depth).print_tree(matches[0])
+
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def add_command(name: str, summary: str, run: Callable[[argparse.Namespace], None]) -> argparse.ArgumentParser:
+        command = commands.add_parser(name, help=summary)
+        command.add_argument("root", help="project folder that was scanned")
+        command.set_defaults(run=run)
+        return command
+
+    add_command("status", "count described, new and out-of-date items", show_status)
+    pending = add_command("pending", "write the next batch to .project-map/pending.json", write_pending)
+    pending.add_argument("--limit", type=int, default=40)
+    pending.add_argument("--scope", default="core", choices=SCOPES)
+    apply = add_command("apply", "save the descriptions from answers.json", apply_answers)
+    apply.add_argument("--file", help="answers file to read instead of .project-map/answers.json (kept afterwards)")
+    apply.add_argument("--scope", default="core", choices=SCOPES)
+    add_command("endpoints", "list API endpoints, jobs and listeners", list_endpoints)
+    trace = add_command("trace", "print the call tree of a function", print_trace)
+    trace.add_argument("text", help="function id, or part of one such as 'OrderController#place'")
+    trace.add_argument("--depth", type=int, default=6)
+
+    args = parser.parse_args()
+    args.root = os.path.abspath(args.root)
+    return args
+
+
+def main() -> None:
+    args = parse_arguments()
+    args.run(args)
 
 
 if __name__ == "__main__":

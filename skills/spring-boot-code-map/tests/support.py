@@ -6,14 +6,13 @@ import os
 import sys
 import tempfile
 import textwrap
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, Iterator, Optional
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
-
-from contextlib import contextmanager  # noqa: E402
 
 from code_map.class_index import ClassIndex  # noqa: E402
 from code_map.java_parser import ParseOptions, parse_java_file  # noqa: E402

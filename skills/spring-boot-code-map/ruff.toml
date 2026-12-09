@@ -1,8 +1,7 @@
 # Lint settings for the code-map scripts. Run from this folder: ruff check . && ruff format --check .
 target-version = "py38"
 line-length = 120
-# describe.py and build.py predate these rules and are not covered yet.
-extend-exclude = ["scripts/describe.py", "scripts/build.py", "tests/fixtures"]
+extend-exclude = ["tests/fixtures"]
 
 [lint]
 select = ["E", "F", "W", "B", "I", "N", "UP", "SIM", "C90", "PL", "RUF"]
