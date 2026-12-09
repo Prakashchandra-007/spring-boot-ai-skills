@@ -819,7 +819,6 @@ def main():
     excl = [x.strip() for x in args.exclude.split(",") if x.strip()]
     if excl:
         files = [f for f in files if not any(x in os.path.relpath(f, root).replace(os.sep, "/") for x in excl)]
-    opt_key = json.dumps(dict(opts, exclude=excl), sort_keys=True)
     if not files:
         sys.exit("No .java files found under " + root)
     parsed, reparsed, new_cache = {}, 0, {}
@@ -1283,23 +1282,25 @@ def main():
             m["_ext"] = ext
 
     # ---------- assemble output
+    def mapping_path(c, args):
+        """First path of a @RequestMapping / @GetMapping ... annotation, with constants and ${...} resolved."""
+        exprs = ann_values(args, ("value", "path"))
+        if not exprs:
+            return ""
+        return resolve_str(exprs[0], c) or exprs[0].strip('"')
+
     def endpoint_of(c, m):
         base_path = ""
         for a in c["anns"]:
             if a[0] == "RequestMapping":
-                lits = literals(named_arg(a[1], "value") or named_arg(a[1], "path") or a[1])
-                base_path = lits[0] if lits else ""
+                base_path = mapping_path(c, a[1])
         for a in m["anns"]:
             if a[0] in MAPPINGS:
                 verb = MAPPINGS[a[0]]
                 if verb is None:
                     vm = re.search(r"RequestMethod\.(\w+)", a[1])
                     verb = vm.group(1) if vm else "ANY"
-                pv = named_arg(a[1], "value") or named_arg(a[1], "path")
-                lits = literals(pv) if pv and '"' in (pv or "") else (pv.split(", ") if pv else literals(a[1].split("=")[0] if "=" not in a[1] else ""))
-                if not lits and "=" not in a[1]:
-                    lits = literals(a[1])
-                p = lits[0] if lits else ""
+                p = mapping_path(c, a[1])
                 full = "/" + "/".join(x.strip("/") for x in (base_path, p) if x and x.strip("/"))
                 return {"verb": verb, "path": full if full != "/" or not (base_path or p) else "/"}
         return None

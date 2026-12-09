@@ -37,6 +37,37 @@
      "pkg": "com.edge.billing",
      "primary": false
     },
+    "com.edge.billing.BillingPaths": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "HEALTH",
+       "ref": null,
+       "type": "String"
+      }
+     ],
+     "file": "billing-service/src/main/java/com/edge/billing/BillingPaths.java",
+     "group": "billing-service",
+     "hash": "e67ef10208fb1970",
+     "id": "com.edge.billing.BillingPaths",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "model",
+     "line": 3,
+     "methods": [
+      "com.edge.billing.BillingPaths#<init>()"
+     ],
+     "module": "billing-service/core",
+     "name": "BillingPaths",
+     "pkg": "com.edge.billing",
+     "primary": false
+    },
     "com.edge.billing.InvoiceController": {
      "annArgs": {
       "RequestMapping": "\"/invoices\""
@@ -105,6 +136,68 @@
      ],
      "module": "billing-service/core",
      "name": "InvoiceService",
+     "pkg": "com.edge.billing",
+     "primary": false
+    },
+    "com.edge.billing.LegacyController": {
+     "annArgs": {
+      "RequestMapping": "produces = \"text/plain\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "billing-service/src/main/java/com/edge/billing/LegacyController.java",
+     "group": "billing-service",
+     "hash": "e5f4f8c10b6cf329",
+     "id": "com.edge.billing.LegacyController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 9,
+     "methods": [
+      "com.edge.billing.LegacyController#legacy()"
+     ],
+     "module": "billing-service/core",
+     "name": "LegacyController",
+     "pkg": "com.edge.billing",
+     "primary": false
+    },
+    "com.edge.billing.StatusController": {
+     "annArgs": {
+      "RequestMapping": "path = \"${billing.prefix:/billing}\", produces = \"application/json\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping"
+     ],
+     "createdBy": [],
+     "doc": "Endpoint paths written in the less common ways: named path, placeholder, constant.",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "billing-service/src/main/java/com/edge/billing/StatusController.java",
+     "group": "billing-service",
+     "hash": "4b66ad6844992b6c",
+     "id": "com.edge.billing.StatusController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 10,
+     "methods": [
+      "com.edge.billing.StatusController#health()",
+      "com.edge.billing.StatusController#version()",
+      "com.edge.billing.StatusController#unresolved()"
+     ],
+     "module": "billing-service/core",
+     "name": "StatusController",
      "pkg": "com.edge.billing",
      "primary": false
     },
@@ -983,29 +1076,29 @@
      "aspect": 1,
      "client": 3,
      "config": 1,
-     "controller": 2,
+     "controller": 4,
      "entity": 1,
      "listener": 1,
-     "model": 6,
+     "model": 7,
      "other": 3,
      "repository": 1,
      "scheduler": 1,
      "service": 5,
      "util": 1
     },
-    "endpoints": 6,
+    "endpoints": 10,
     "groups": [
      "billing-service",
      "orders-service"
     ],
     "java": "17",
-    "javaFiles": 25,
+    "javaFiles": 28,
     "links": {
      "aspects": 15,
      "feign": 1,
      "messaging": 4
     },
-    "methods": 71,
+    "methods": 76,
     "modes": {
      "billing-service": "package",
      "orders-service": "name"
@@ -1014,12 +1107,35 @@
     "parser": 6,
     "project": "edge-project",
     "properties": 5,
-    "reparsed": 25,
+    "reparsed": 28,
     "root": "<root>",
     "scannedAt": "<time>",
     "springBoot": "3.2.5"
    },
    "methods": {
+    "com.edge.billing.BillingPaths#<init>()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.edge.billing.BillingPaths",
+     "ctor": true,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": null,
+     "ext": [],
+     "hash": "4198d8b2c27ece84",
+     "id": "com.edge.billing.BillingPaths#<init>()",
+     "line": 6,
+     "mods": [
+      "private"
+     ],
+     "name": "<init>",
+     "params": [],
+     "ret": "",
+     "snippet": "private BillingPaths() {\n}",
+     "trigger": null
+    },
     "com.edge.billing.InvoiceController#<init>(InvoiceService)": {
      "abstract": false,
      "annArgs": {},
@@ -1151,6 +1267,126 @@
      ],
      "ret": "String",
      "snippet": "public String create(Long orderId) {\n    jdbc.update(\"insert into invoice(order_id) values (?)\", orderId);\n    return \"INV-\" + orderId;\n}",
+     "trigger": null
+    },
+    "com.edge.billing.LegacyController#legacy()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "\"/legacy\""
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.LegacyController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 14,
+     "endpoint": {
+      "path": "/legacy",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "cf6dbf0aa6c9b140",
+     "id": "com.edge.billing.LegacyController#legacy()",
+     "line": 11,
+     "mods": [
+      "public"
+     ],
+     "name": "legacy",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(\"/legacy\")\npublic String legacy() {\n    return \"old\";\n}",
+     "trigger": null
+    },
+    "com.edge.billing.StatusController#health()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "BillingPaths.HEALTH"
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.StatusController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 15,
+     "endpoint": {
+      "path": "/billing/health",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "6e35b2c515d4805f",
+     "id": "com.edge.billing.StatusController#health()",
+     "line": 12,
+     "mods": [
+      "public"
+     ],
+     "name": "health",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(BillingPaths.HEALTH)\npublic String health() {\n    return \"UP\";\n}",
+     "trigger": null
+    },
+    "com.edge.billing.StatusController#unresolved()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "path = UNKNOWN_PATH"
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.StatusController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 25,
+     "endpoint": {
+      "path": "/billing/UNKNOWN_PATH",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "c5433d7517186585",
+     "id": "com.edge.billing.StatusController#unresolved()",
+     "line": 22,
+     "mods": [
+      "public"
+     ],
+     "name": "unresolved",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(path = UNKNOWN_PATH)\npublic String unresolved() {\n    return \"?\";\n}",
+     "trigger": null
+    },
+    "com.edge.billing.StatusController#version()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "value = {\"/version\", \"/v\"}"
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.StatusController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 20,
+     "endpoint": {
+      "path": "/billing/version",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "7af2bf6ef9e83c1c",
+     "id": "com.edge.billing.StatusController#version()",
+     "line": 17,
+     "mods": [
+      "public"
+     ],
+     "name": "version",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(value = {\"/version\", \"/v\"})\npublic String version() {\n    return \"1\";\n}",
      "trigger": null
     },
     "com.edge.orders.OrdersApplication#main(String)": {
@@ -3492,12 +3728,12 @@
     "added": 0,
     "at": "<time>",
     "changed": 0,
-    "classes": 28,
-    "methods": 71,
+    "classes": 31,
+    "methods": 76,
     "removed": 0
    }
   ],
-  "stdout": "Scanned 25 Java files (25 re-parsed), 28 classes, 71 functions, 6 API endpoints, 4 modules in 2 build modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 1 Feign client calls to the API they call in another service.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 15 functions.\nWrote <root>/.project-map/data.json\n"
+  "stdout": "Scanned 28 Java files (28 re-parsed), 31 classes, 76 functions, 10 API endpoints, 4 modules in 2 build modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 1 Feign client calls to the API they call in another service.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 15 functions.\nWrote <root>/.project-map/data.json\n"
  },
  "second": {
   "data": {
@@ -3577,6 +3813,37 @@
      "pkg": "com.edge.billing",
      "primary": false
     },
+    "com.edge.billing.BillingPaths": {
+     "annArgs": {},
+     "anns": [],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [
+      {
+       "name": "HEALTH",
+       "ref": null,
+       "type": "String"
+      }
+     ],
+     "file": "billing-service/src/main/java/com/edge/billing/BillingPaths.java",
+     "group": "billing-service",
+     "hash": "e67ef10208fb1970",
+     "id": "com.edge.billing.BillingPaths",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "model",
+     "line": 3,
+     "methods": [
+      "com.edge.billing.BillingPaths#<init>()"
+     ],
+     "module": "billing-service/core",
+     "name": "BillingPaths",
+     "pkg": "com.edge.billing",
+     "primary": false
+    },
     "com.edge.billing.InvoiceController": {
      "annArgs": {
       "RequestMapping": "\"/invoices\""
@@ -3645,6 +3912,68 @@
      ],
      "module": "billing-service/core",
      "name": "InvoiceService",
+     "pkg": "com.edge.billing",
+     "primary": false
+    },
+    "com.edge.billing.LegacyController": {
+     "annArgs": {
+      "RequestMapping": "produces = \"text/plain\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping"
+     ],
+     "createdBy": [],
+     "doc": "",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "billing-service/src/main/java/com/edge/billing/LegacyController.java",
+     "group": "billing-service",
+     "hash": "e5f4f8c10b6cf329",
+     "id": "com.edge.billing.LegacyController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 9,
+     "methods": [
+      "com.edge.billing.LegacyController#legacy()"
+     ],
+     "module": "billing-service/core",
+     "name": "LegacyController",
+     "pkg": "com.edge.billing",
+     "primary": false
+    },
+    "com.edge.billing.StatusController": {
+     "annArgs": {
+      "RequestMapping": "path = \"${billing.prefix:/billing}\", produces = \"application/json\""
+     },
+     "anns": [
+      "RestController",
+      "RequestMapping"
+     ],
+     "createdBy": [],
+     "doc": "Endpoint paths written in the less common ways: named path, placeholder, constant.",
+     "extends": null,
+     "feign": null,
+     "fields": [],
+     "file": "billing-service/src/main/java/com/edge/billing/StatusController.java",
+     "group": "billing-service",
+     "hash": "4b66ad6844992b6c",
+     "id": "com.edge.billing.StatusController",
+     "implementedBy": [],
+     "implements": [],
+     "kind": "class",
+     "layer": "controller",
+     "line": 10,
+     "methods": [
+      "com.edge.billing.StatusController#health()",
+      "com.edge.billing.StatusController#version()",
+      "com.edge.billing.StatusController#unresolved()"
+     ],
+     "module": "billing-service/core",
+     "name": "StatusController",
      "pkg": "com.edge.billing",
      "primary": false
     },
@@ -4475,28 +4804,28 @@
      "aspect": 1,
      "client": 3,
      "config": 1,
-     "controller": 2,
+     "controller": 4,
      "entity": 1,
      "listener": 1,
-     "model": 6,
+     "model": 7,
      "repository": 1,
      "scheduler": 1,
      "service": 6,
      "util": 1
     },
-    "endpoints": 6,
+    "endpoints": 10,
     "groups": [
      "billing-service",
      "orders-service"
     ],
     "java": "17",
-    "javaFiles": 25,
+    "javaFiles": 28,
     "links": {
      "aspects": 16,
      "feign": 1,
      "messaging": 4
     },
-    "methods": 69,
+    "methods": 74,
     "modes": {
      "billing-service": "package",
      "orders-service": "name"
@@ -4505,12 +4834,35 @@
     "parser": 6,
     "project": "edge-project",
     "properties": 5,
-    "reparsed": 25,
+    "reparsed": 2,
     "root": "<root>",
     "scannedAt": "<time>",
     "springBoot": "3.2.5"
    },
    "methods": {
+    "com.edge.billing.BillingPaths#<init>()": {
+     "abstract": false,
+     "annArgs": {},
+     "anns": [],
+     "calls": [],
+     "cls": "com.edge.billing.BillingPaths",
+     "ctor": true,
+     "doc": "",
+     "endLine": 7,
+     "endpoint": null,
+     "ext": [],
+     "hash": "4198d8b2c27ece84",
+     "id": "com.edge.billing.BillingPaths#<init>()",
+     "line": 6,
+     "mods": [
+      "private"
+     ],
+     "name": "<init>",
+     "params": [],
+     "ret": "",
+     "snippet": "private BillingPaths() {\n}",
+     "trigger": null
+    },
     "com.edge.billing.InvoiceController#<init>(InvoiceService)": {
      "abstract": false,
      "annArgs": {},
@@ -4642,6 +4994,126 @@
      ],
      "ret": "String",
      "snippet": "public String create(Long orderId) {\n    jdbc.update(\"insert into invoice(order_id) values (?)\", orderId);\n    return \"INV-\" + orderId;\n}",
+     "trigger": null
+    },
+    "com.edge.billing.LegacyController#legacy()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "\"/legacy\""
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.LegacyController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 14,
+     "endpoint": {
+      "path": "/legacy",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "cf6dbf0aa6c9b140",
+     "id": "com.edge.billing.LegacyController#legacy()",
+     "line": 11,
+     "mods": [
+      "public"
+     ],
+     "name": "legacy",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(\"/legacy\")\npublic String legacy() {\n    return \"old\";\n}",
+     "trigger": null
+    },
+    "com.edge.billing.StatusController#health()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "BillingPaths.HEALTH"
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.StatusController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 15,
+     "endpoint": {
+      "path": "/billing/health",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "6e35b2c515d4805f",
+     "id": "com.edge.billing.StatusController#health()",
+     "line": 12,
+     "mods": [
+      "public"
+     ],
+     "name": "health",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(BillingPaths.HEALTH)\npublic String health() {\n    return \"UP\";\n}",
+     "trigger": null
+    },
+    "com.edge.billing.StatusController#unresolved()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "path = UNKNOWN_PATH"
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.StatusController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 25,
+     "endpoint": {
+      "path": "/billing/UNKNOWN_PATH",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "c5433d7517186585",
+     "id": "com.edge.billing.StatusController#unresolved()",
+     "line": 22,
+     "mods": [
+      "public"
+     ],
+     "name": "unresolved",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(path = UNKNOWN_PATH)\npublic String unresolved() {\n    return \"?\";\n}",
+     "trigger": null
+    },
+    "com.edge.billing.StatusController#version()": {
+     "abstract": false,
+     "annArgs": {
+      "GetMapping": "value = {\"/version\", \"/v\"}"
+     },
+     "anns": [
+      "GetMapping"
+     ],
+     "calls": [],
+     "cls": "com.edge.billing.StatusController",
+     "ctor": false,
+     "doc": "",
+     "endLine": 20,
+     "endpoint": {
+      "path": "/billing/version",
+      "verb": "GET"
+     },
+     "ext": [],
+     "hash": "7af2bf6ef9e83c1c",
+     "id": "com.edge.billing.StatusController#version()",
+     "line": 17,
+     "mods": [
+      "public"
+     ],
+     "name": "version",
+     "params": [],
+     "ret": "String",
+     "snippet": "@GetMapping(value = {\"/version\", \"/v\"})\npublic String version() {\n    return \"1\";\n}",
      "trigger": null
     },
     "com.edge.orders.OrdersApplication#main(String)": {
@@ -6940,19 +7412,19 @@
     "added": 0,
     "at": "<time>",
     "changed": 0,
-    "classes": 28,
-    "methods": 71,
+    "classes": 31,
+    "methods": 76,
     "removed": 0
    },
    {
     "added": 2,
     "at": "<time>",
     "changed": 1,
-    "classes": 26,
-    "methods": 69,
+    "classes": 29,
+    "methods": 74,
     "removed": 4
    }
   ],
-  "stdout": "Scanned 25 Java files (25 re-parsed), 26 classes, 69 functions, 6 API endpoints, 4 modules in 2 build modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 1 Feign client calls to the API they call in another service.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 16 functions.\nChanges since last scan: 1 new classes, 3 removed classes, 2 new / 1 changed / 4 removed functions.\nWrote <root>/.project-map/data.json\n"
+  "stdout": "Scanned 28 Java files (2 re-parsed), 29 classes, 74 functions, 10 API endpoints, 4 modules in 2 build modules.\nSpring Boot 3.2.5, Java 17, javax imports.\nLinked 1 Feign client calls to the API they call in another service.\nLinked 4 message/event sends to their listeners (Kafka, JMS, RabbitMQ, Spring events).\nFound 3 aspect advice(s) wrapping 16 functions.\nChanges since last scan: 1 new classes, 3 removed classes, 2 new / 1 changed / 4 removed functions.\nWrote <root>/.project-map/data.json\n"
  }
 }
