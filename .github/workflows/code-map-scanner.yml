@@ -37,3 +37,21 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy --strict scripts/code_map scripts/scan.py scripts/describe.py scripts/build.py
+
+  viewer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/spring-boot-code-map/tests/viewer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Browser test of the map page
+        run: npm test

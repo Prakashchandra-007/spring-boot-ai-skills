@@ -1,0 +1,11 @@
+{
+  "name": "code-map-viewer-test",
+  "private": true,
+  "description": "Browser test of assets/viewer.html. Development only: the skill itself needs no Node.",
+  "scripts": {
+    "test": "node --test viewer.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
