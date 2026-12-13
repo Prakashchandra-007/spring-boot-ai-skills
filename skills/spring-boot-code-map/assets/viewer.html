@@ -954,7 +954,13 @@ function methodLabel(methodId, withClass) {
   return (withClass ? CLASSES[method.cls].name + "." : "") + name + "()";
 }
 
-const classesOfModule = moduleId => Object.values(CLASSES).filter(cls => cls.module === moduleId);
+// Classes grouped by module once, in the order of DATA.classes. Callers sort the list, so each gets a copy.
+const classesByModule = new Map();
+Object.values(CLASSES).forEach(cls => {
+  if (!classesByModule.has(cls.module)) classesByModule.set(cls.module, []);
+  classesByModule.get(cls.module).push(cls);
+});
+const classesOfModule = moduleId => (classesByModule.get(moduleId) || []).slice();
 const hasLayer = (classes, layer) => classes.some(cls => cls.layer === layer);
 
 /* ======================= automatic descriptions ======================= */
