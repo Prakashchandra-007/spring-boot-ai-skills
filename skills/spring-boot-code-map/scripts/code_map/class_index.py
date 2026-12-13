@@ -23,6 +23,7 @@ class ClassIndex:
             if project_class.name != project_class.simple_name:
                 self._fqcns_by_name.setdefault(project_class.name, []).append(fqcn)
         self.implementations: Dict[str, List[str]] = {}  # interface fqcn -> implementing class fqcns
+        self._candidate_lookups: Dict[str, _CandidateLookup] = {}
 
     def __contains__(self, fqcn: object) -> bool:
         return fqcn in self.classes
@@ -44,32 +45,30 @@ class ClassIndex:
         raw = re.sub(r"<.*", "", type_text.strip()).replace("[]", "").strip()
         if raw in self.classes:
             return raw
-        candidates = self._fqcns_by_name.get(raw) or self._fqcns_by_name.get(raw.split(".")[-1])
+        name = raw if raw in self._fqcns_by_name else raw.split(".")[-1]
+        candidates = self._fqcns_by_name.get(name)
         if not candidates:
             return None
         if len(candidates) == 1:
             return candidates[0]
         if context:
-            preferred = self._preferred_candidate(candidates, context)
+            preferred = self._preferred_candidate(name, candidates, context)
             if preferred:
                 return preferred
         return candidates[0]
 
-    def _preferred_candidate(self, candidates: List[str], context: ProjectClass) -> Optional[str]:
+    def _preferred_candidate(self, name: str, candidates: List[str], context: ProjectClass) -> Optional[str]:
+        lookup = self._candidate_lookups.get(name)
+        if lookup is None:
+            lookup = self._candidate_lookups[name] = _CandidateLookup(candidates, self.classes)
         for imported in context.imports:
-            if imported in candidates:
+            if imported in lookup.fqcns:
                 return imported
             if imported.endswith(".*"):
-                for candidate in candidates:
-                    if candidate.rsplit(".", 1)[0] == imported[:-2]:
-                        return candidate
-        for candidate in candidates:
-            if self.classes[candidate].package == context.package:
-                return candidate
-        for candidate in candidates:
-            if self.classes[candidate].build_module == context.build_module:
-                return candidate
-        return None
+                in_imported_package = lookup.first_by_parent.get(imported[:-2])
+                if in_imported_package:
+                    return in_imported_package
+        return lookup.first_by_package.get(context.package) or lookup.first_by_build_module.get(context.build_module)
 
     def link_supertypes(self) -> None:
         """Resolve every class's superclass and interfaces and record who implements each interface."""
@@ -157,3 +156,21 @@ def _best_overload(methods: List[ProjectMethod], arg_count: int) -> ProjectMetho
         if any("..." in parameter["type"] or "[]" in parameter["type"] for parameter in method.record["params"])
     ]
     return (varargs or methods)[0]
+
+
+class _CandidateLookup:
+    """The classes sharing one name, indexed for the tie-breaks of ``ClassIndex.resolve``.
+
+    Each map keeps the first candidate in list order, so the result is the same as checking the
+    candidates one by one.
+    """
+
+    def __init__(self, candidates: List[str], classes: Dict[str, ProjectClass]) -> None:
+        self.fqcns: Set[str] = set(candidates)
+        self.first_by_parent: Dict[str, str] = {}  # the fqcn without its last segment
+        self.first_by_package: Dict[str, str] = {}
+        self.first_by_build_module: Dict[str, str] = {}
+        for candidate in candidates:
+            self.first_by_parent.setdefault(candidate.rsplit(".", 1)[0], candidate)
+            self.first_by_package.setdefault(classes[candidate].package, candidate)
+            self.first_by_build_module.setdefault(classes[candidate].build_module, candidate)
