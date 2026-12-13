@@ -184,21 +184,23 @@ def parse_annotations(without_comments: str, code_only: str) -> List[Annotation]
 def remove_annotations(code_only: str) -> str:
     """The text with every annotation (and its argument list) replaced by one space."""
     pieces: List[str] = []
-    index = 0
+    copied_up_to = 0  # code_only[:copied_up_to] is already in pieces
+    index = code_only.find("@")
     length = len(code_only)
-    while index < length:
-        if code_only[index] == "@":
-            match = ANNOTATION_PATTERN.match(code_only, index)
-            if match and match.group(1) != "interface":
-                end = match.end()
-                paren = _skip_whitespace(code_only, end)
-                if paren < length and code_only[paren] == "(":
-                    end = find_closing_bracket(code_only, paren) + 1
-                pieces.append(" ")
-                index = end
-                continue
-        pieces.append(code_only[index])
-        index += 1
+    while index >= 0:
+        match = ANNOTATION_PATTERN.match(code_only, index)
+        if match and match.group(1) != "interface":
+            end = match.end()
+            paren = _skip_whitespace(code_only, end)
+            if paren < length and code_only[paren] == "(":
+                end = find_closing_bracket(code_only, paren) + 1
+            pieces.append(code_only[copied_up_to:index])
+            pieces.append(" ")
+            copied_up_to = end
+            index = code_only.find("@", end)
+        else:
+            index = code_only.find("@", index + 1)
+    pieces.append(code_only[copied_up_to:])
     return "".join(pieces)
 
 
