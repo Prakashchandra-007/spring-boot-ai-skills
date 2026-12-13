@@ -1,0 +1,165 @@
+// Browser test of assets/viewer.html: opens the built map of the demo shop and of the edge-case fixture,
+// visits every view and checks that nothing throws and that the main content is there.
+//
+// Run from skills/spring-boot-code-map (needs Node 18+ and Playwright with Chromium):
+//   node --test tests/viewer/viewer.test.js
+"use strict";
+
+const {test, before, after} = require("node:test");
+const assert = require("node:assert/strict");
+const {execFileSync} = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {chromium} = require("playwright");
+
+const PAGES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "code-map-viewer-"));
+let browser;
+
+before(async () => {
+  const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+  execFileSync(python, [path.join(__dirname, "build_pages.py"), PAGES_DIR], {stdio: "inherit"});
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  if (browser) await browser.close();
+  fs.rmSync(PAGES_DIR, {recursive: true, force: true});
+});
+
+// Opens a built page and collects every error it reports.
+async function openMap(name) {
+  const page = await browser.newPage({viewport: {width: 1400, height: 900}});
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  await page.goto("file://" + path.join(PAGES_DIR, name + ".html"));
+  return {page, errors};
+}
+
+// Views finish (arrows, trace tree) in an animation frame after rendering.
+const settle = page => page.evaluate(() => new Promise(resolve => {
+  setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(resolve)), 0);
+}));
+
+async function go(page, hash) {
+  await page.evaluate(target => { location.hash = target; }, hash);
+  await settle(page);
+}
+
+const text = (page, selector) => page.locator(selector).innerText();
+const count = (page, selector) => page.locator(selector).count();
+
+for (const name of ["demo-shop", "edge-project"]) {
+  test(`${name}: every view renders without errors`, async () => {
+    const {page, errors} = await openMap(name);
+    const routes = await page.evaluate(() => {
+      const data = window.__DATA__, enc = encodeURIComponent;
+      return [
+        "#/", "#/endpoints", "#/flows", "#/changes", "#/m/unknown", "#/c/unknown", "#/t/unknown",
+        ...data.modules.map(module => "#/m/" + enc(module.id)),
+        ...Object.keys(data.classes).map(id => "#/c/" + enc(id)),
+        ...Object.values(data.methods).map(method => "#/c/" + enc(method.cls) + "/" + enc(method.id)),
+        ...Object.keys(data.methods).map(id => "#/t/" + enc(id))
+      ];
+    });
+    for (const route of routes) {
+      await go(page, route);
+      assert.ok((await page.locator("#crumbs").innerHTML()).length > 0, "no breadcrumbs on " + route);
+      assert.ok((await page.locator("#panel").innerHTML()).length > 0, "empty side panel on " + route);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}
+
+test("demo-shop: home, module and class views show the expected boxes", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const data = await page.evaluate(() => window.__DATA__);
+
+  await go(page, "#/");
+  assert.equal(await count(page, ".card[data-mod]"), data.modules.length);
+  assert.ok(await count(page, "svg#edges path.e") > 0, "no arrows between modules");
+  assert.match(await page.title(), /Code Map$/);
+
+  await go(page, "#/m/order");
+  const firstClass = page.locator(".card[data-cid]:not([data-ghost])").first();
+  const classId = await firstClass.getAttribute("data-cid");
+  await firstClass.click();
+  assert.equal(await text(page, "#panel h2"), data.classes[classId].name, "first click shows the class in the panel");
+  await firstClass.click();
+  assert.ok((await page.evaluate(() => location.hash)).startsWith("#/c/"), "second click opens the class");
+
+  const placeOrder = Object.values(data.methods).find(method => method.name === "placeOrder" && method.endpoint);
+  await go(page, "#/c/" + encodeURIComponent(placeOrder.cls) + "/" + encodeURIComponent(placeOrder.id));
+  assert.equal(await text(page, "#panel h2"), "placeOrder()");
+  assert.ok(await count(page, ".card.sel") >= 1, "the selected function is highlighted");
+  assert.match(await text(page, "#panel"), /who calls it/i);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: trace expands, endpoint filter and search find things", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const placeOrder = await page.evaluate(() =>
+    Object.values(window.__DATA__.methods).find(method => method.name === "placeOrder" && method.endpoint).id);
+
+  await go(page, "#/t/" + encodeURIComponent(placeOrder));
+  const threeLevels = await count(page, "#tree li");
+  await page.click('[data-tx="8"]');
+  await settle(page);
+  assert.ok(await count(page, "#tree li") > threeLevels, "expanding everything shows deeper steps");
+
+  await go(page, "#/endpoints");
+  const allRows = await count(page, "table.t tr");
+  await page.fill("#epf", "zzz-no-match");
+  assert.match(await text(page, "#canvas"), /No APIs match/);
+  // Typed straight away, before the re-rendered page's next frame: the filter must still react.
+  await page.fill("#epf", "");
+  await settle(page);  // focus moves to the re-rendered input in a timeout
+  assert.equal(await count(page, "table.t tr"), allRows);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "epf", "the filter keeps focus while typing");
+
+  await page.fill("#q", "place order");
+  assert.ok(await count(page, "#results div[data-href]") > 0, "search finds placeOrder");
+  await page.press("#q", "ArrowDown");
+  await page.press("#q", "Enter");
+  assert.ok((await page.evaluate(() => location.hash)).length > 2, "Enter opens the first result");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: a guided flow walks through its steps", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const flow = await page.evaluate(() => window.__DATA__.flows[0]);
+  assert.ok(flow, "the demo shop has flows");
+  await go(page, "#/flows");
+  await page.click(`[data-flow="${flow.id}"]`);
+  assert.match(await text(page, "#flowStep"), new RegExp(`step 1 of ${flow.steps.length}`));
+  await page.click("#fNext");
+  assert.match(await text(page, "#flowStep"), /step 2 of/);
+  await page.click("#fPrev");
+  assert.match(await text(page, "#flowStep"), /step 1 of/);
+  await page.click("#fClose");
+  assert.equal(await page.isVisible("#flowBar"), false);
+
+  await page.click("#glossBtn");
+  assert.equal(await page.isVisible("#gloss"), true);
+  await page.click("#glossClose");
+  assert.equal(await page.isVisible("#gloss"), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("edge-project: the changes page lists what the second scan found", async () => {
+  const {page, errors} = await openMap("edge-project");
+  await go(page, "#/changes");
+  const changes = await text(page, "#canvas");
+  assert.match(changes, /new classes \(1\)/i);
+  assert.match(changes, /RefundService/);
+  assert.match(changes, /class Outer/);
+  await go(page, "#/");
+  assert.ok(await count(page, ".card.chg") > 0, "changed modules are labelled on the map");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
