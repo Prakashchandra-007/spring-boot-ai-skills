@@ -1878,23 +1878,22 @@ function renderEndpoints(filter) {
     page: true,
     panel: homePanel(),
     crumbs: breadcrumbs([HOME_CRUMB, {text: "APIs & jobs"}]),
-    nav: "endpoints",
-    after: () => {
-      const input = byId("epf");
-      if (!input) return;
-      // Re-rendering replaces the input, so focus and the caret are put back on the new one.
-      input.oninput = () => {
-        const value = input.value;
-        renderEndpoints(value);
-        setTimeout(() => {
-          const replaced = byId("epf");
-          replaced.focus();
-          replaced.setSelectionRange(value.length, value.length);
-        });
-      };
-    }
+    nav: "endpoints"
   });
 }
+
+// Filtering re-renders the page, which replaces the input, so focus and the caret are put back on the new
+// one. The listener sits on the document so it works for every new input at once, even before the next frame.
+document.addEventListener("input", event => {
+  if (event.target.id !== "epf") return;
+  const value = event.target.value;
+  renderEndpoints(value);
+  setTimeout(() => {
+    const replaced = byId("epf");
+    replaced.focus();
+    replaced.setSelectionRange(value.length, value.length);
+  });
+});
 
 /* ======================= view: guided flows ======================= */
 

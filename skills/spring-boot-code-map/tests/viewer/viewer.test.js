@@ -114,7 +114,9 @@ test("demo-shop: trace expands, endpoint filter and search find things", async (
   const allRows = await count(page, "table.t tr");
   await page.fill("#epf", "zzz-no-match");
   assert.match(await text(page, "#canvas"), /No APIs match/);
+  // Typed straight away, before the re-rendered page's next frame: the filter must still react.
   await page.fill("#epf", "");
+  await settle(page);  // focus moves to the re-rendered input in a timeout
   assert.equal(await count(page, "table.t tr"), allRows);
   assert.equal(await page.evaluate(() => document.activeElement.id), "epf", "the filter keeps focus while typing");
 
