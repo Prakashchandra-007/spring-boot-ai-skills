@@ -156,6 +156,15 @@ class PointcutMatcher:
     def __init__(self, targets: List[AdviceTarget], pointcuts: Dict[str, Pointcut]) -> None:
         self._targets = targets
         self._pointcuts = pointcuts
+        # Targets of one class share its type names, so execution() checks the types once per class.
+        # Each type name is kept with its simple name, as patterns may match either.
+        by_class: Dict[str, List[AdviceTarget]] = {}
+        for target in targets:
+            by_class.setdefault(target.class_fqcn, []).append(target)
+        self._targets_by_class = [
+            ([(name, name.rsplit(".", 1)[-1]) for name in class_targets[0].type_names], class_targets)
+            for class_targets in by_class.values()
+        ]
 
     def matches(
         self, expression: str, aspect_fqcn: str, parameter_types: Dict[str, str], depth: int = 0
@@ -239,13 +248,19 @@ class PointcutMatcher:
             type_part, name_part = "*", declaring
         type_regex, name_regex = type_pattern(type_part), glob_pattern(name_part)
         public_only = "public" in prefix_words
-        return {
-            t.method_id
-            for t in self._targets
-            if name_regex.match(t.method_name)
-            and (not public_only or "public" in t.modifiers or "default" in t.modifiers)
-            and any(type_regex.match(name) or type_regex.match(name.split(".")[-1]) for name in t.type_names)
-        }
+
+        name_matches: Dict[str, bool] = {}  # many methods share a name: match each name once
+        matched: Set[str] = set()
+        for type_names, class_targets in self._targets_by_class:
+            if not any(type_regex.match(name) or type_regex.match(simple) for name, simple in type_names):
+                continue
+            for t in class_targets:
+                name_matched = name_matches.get(t.method_name)
+                if name_matched is None:
+                    name_matched = name_matches[t.method_name] = name_regex.match(t.method_name) is not None
+                if name_matched and (not public_only or "public" in t.modifiers or "default" in t.modifiers):
+                    matched.add(t.method_id)
+        return matched
 
 
 def apply_aspects(
