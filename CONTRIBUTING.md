@@ -23,8 +23,14 @@ ruff check . && ruff format --check .
 mypy --strict scripts/code_map scripts/scan.py scripts/describe.py scripts/build.py
 ```
 
-CI runs the tests on Python 3.8 and 3.13 and the linters on 3.13, for every change under
-`skills/spring-boot-code-map` or `examples/demo-shop`.
+If you change `assets/viewer.html`, also run the browser test (Node 18+):
+
+```bash
+cd tests/viewer && npm install && npx playwright install chromium && npm test
+```
+
+CI runs the tests on Python 3.8 and 3.13, the linters on 3.13 and the browser test on Chromium, for every
+change under `skills/spring-boot-code-map` or `examples/demo-shop`.
 
 Layout:
 
@@ -32,6 +38,8 @@ Layout:
   one module per step; the [skill README](skills/spring-boot-code-map/README.md) has a table of them.
 - `tests/fixtures/edge-project` is a small two-service project made of parser edge cases. Add a case there
   (or a unit test next to the code it exercises) with every parser fix.
+- `tests/viewer/` builds the page for the demo shop and the fixture project and checks every view in a
+  browser.
 - `tests/golden/` holds the expected `data.json`, `history.json` and console output for the demo shop and the
   fixture project.
 
@@ -49,6 +57,9 @@ If you change what the scanner writes:
 ### Style
 
 - Standard library only, no network access: the scripts run inside company networks on private code.
+- The page (`assets/viewer.html`) stays one file with no libraries and no build step, so it opens offline
+  from disk. Keep markup in small functions, styles in the stylesheet (inline styles only for data-driven
+  colours), and check a change in the browser test.
 - Descriptive names and type hints on everything in `code_map/` (`mypy --strict` passes).
 - Comments say why, not what. A known limit of the parser gets a test that pins it, so a fix shows up as a
   test change.

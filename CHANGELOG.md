@@ -8,6 +8,11 @@
   the description logic in `code_map/descriptions.py` and `code_map/page.py`. The output of all three scripts
   is unchanged: scan output was compared with the previous version on the demo shop and six open-source
   projects, `describe.py` and `build.py` output on the demo shop and three of them.
+- The map page's script (`assets/viewer.html`) was rewritten for readability: descriptive names, one
+  function per view, a header documenting routes and data, formatted CSS and no inline styles. Every view of
+  the demo shop and the fixture project renders the same as before (DOM compared on 522 views, screenshots on
+  about 200). The empty flows page now says "Ask your assistant" instead of "Ask Claude".
+- `examples/demo-shop-code-map.html` was rebuilt with the current page template (same data).
 - Re-scans are faster: on macrozheng/mall a re-scan with no changes went from 2.8 s to 0.6 s.
 
 ### Fixed
@@ -24,6 +29,8 @@
 ### Added
 - Unit tests, golden-output tests on the demo shop and a fixture project of parser edge cases, and a CI
   workflow running them on Python 3.8 and 3.13 with ruff and mypy.
+- A browser test of the map page (Playwright, run in CI): every view of two built maps, plus selection,
+  trace expansion, filtering, search, guided flows and the glossary.
 - `CONTRIBUTING.md` and this changelog.
 
 ## 2026-12-07

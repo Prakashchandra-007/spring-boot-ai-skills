@@ -8,7 +8,7 @@ Builds a clickable, offline HTML map of a Spring Boot / Java codebase: modules â
 - `scripts/build.py`: writes `.project-map/project-map.html`
 - `scripts/code_map/`: the package the three scripts are built on
 - `assets/viewer.html`: the page template
-- `tests/`: unit tests, golden-output tests and fixture projects
+- `tests/`: unit tests, golden-output tests, fixture projects and a browser test of the page (`tests/viewer/`)
 
 See the [main README](../../README.md) for screenshots, install and usage.
 
@@ -29,6 +29,10 @@ See the [main README](../../README.md) for screenshots, install and usage.
 
 `describe.py` and `build.py` use `code_map/descriptions.py` (which items need a description, in what order, and what the writer is shown) and `code_map/page.py` (embeds the data in `assets/viewer.html`).
 
+## How the page works
+
+`build.py` puts the scan data into `assets/viewer.html` and writes one self-contained file: plain JavaScript and CSS, no libraries, no network. The script is a small hash router (`#/m/<module>`, `#/c/<class>/<function>`, `#/t/<function>`, `#/endpoints`, `#/flows`, `#/changes`); each view renders cards into columns, the side panel and the breadcrumbs, and arrows are drawn afterwards in an SVG layer from the cards' positions. The header comment of the script lists the routes and the fields of `data.json` it reads.
+
 The parser is regex-based on purpose (no dependencies, never fails on unfamiliar code). Its known limits are pinned by tests: calls chained on a call result (`find(id).orElseThrow()`) are not recorded, and only the first path of `@GetMapping({"/a", "/b"})` is used.
 
 ## Development
@@ -40,6 +44,12 @@ cd skills/spring-boot-code-map
 python3 -m unittest discover -s tests        # unit tests + golden-output tests
 ruff check . && ruff format --check .        # lint and formatting (pip install ruff==0.16.9 mypy==2.3.1)
 mypy --strict scripts/code_map scripts/scan.py scripts/describe.py scripts/build.py
+```
+
+The page has a browser test that opens the built map of the demo shop and of the fixture project, visits every view and checks that nothing throws. It needs Node 18+ and is not required to use the skill:
+
+```bash
+cd tests/viewer && npm install && npx playwright install chromium && npm test
 ```
 
 `tests/test_golden.py` scans the demo shop and `tests/fixtures/edge-project` and compares the result with `tests/golden/*.json`. If you change the scanner's output on purpose, run `python3 tests/update_golden.py` and commit the golden diff with your change so reviewers can see exactly what moved.

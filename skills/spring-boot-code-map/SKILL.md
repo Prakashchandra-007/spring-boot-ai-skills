@@ -15,7 +15,7 @@ Running the skill again **updates** the same page: only changed files are re-par
 
 - **Local only.** The three scripts use the Python standard library, make no network calls and write only to `<project>/.project-map/`. The HTML page loads nothing from the internet.
 - **Never modify the project's source code.** Read it, never edit, format or "fix" it.
-- Descriptions are written by you (Claude) from the code. They are stored in `.project-map/descriptions.json` on the user's machine.
+- Descriptions are written by you, the assistant, from the code. They are stored in `.project-map/descriptions.json` on the user's machine.
 - Scripts live in the `scripts/` folder next to this SKILL.md (call it `$SKILL`). Use `python3` (on Windows: `python` or `py`). Python 3.8+ is enough.
 
 ## Files it keeps in `<project>/.project-map/`
