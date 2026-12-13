@@ -14,6 +14,10 @@
   about 200). The empty flows page now says "Ask your assistant" instead of "Ask Claude".
 - `examples/demo-shop-code-map.html` was rebuilt with the current page template (same data).
 - Re-scans are faster: on macrozheng/mall a re-scan with no changes went from 2.8 s to 0.6 s.
+- Large projects scan faster (same output): aspect matching, picking between classes with the same name,
+  linking message sends to listeners and removing annotations while parsing no longer compare everything
+  with everything. On a 7,350-file test project a first scan went from 4.0 s to 3.0 s and a re-scan from
+  3.0 s to 1.8 s. The map page's home view groups classes by module once (650 ms to 290 ms there).
 
 ### Fixed
 - The parse cache was saved with a different key than it was read with, so every scan re-parsed every file.
