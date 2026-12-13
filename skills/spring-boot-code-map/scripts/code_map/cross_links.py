@@ -4,7 +4,7 @@ the listeners that receive them. Both work on the output dictionaries (``data.js
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, NamedTuple, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from .class_index import ClassIndex
 from .entry_points import listened_event_types
@@ -116,11 +116,15 @@ def link_messages_to_listeners(
     """
     linked = 0
     for method_id, method in methods.items():
+        called: Optional[Set[str]] = None  # targets of the method's calls, collected on first need
         for external in method.get("ext", []):
             for key in _listener_keys(external, index):
                 for listener_id in listeners.get(key, []):
-                    if listener_id == method_id or any(call["to"] == listener_id for call in method["calls"]):
+                    if called is None:
+                        called = {call["to"] for call in method["calls"]}
+                    if listener_id == method_id or listener_id in called:
                         continue
+                    called.add(listener_id)
                     method["calls"].append(
                         {
                             "to": listener_id,
