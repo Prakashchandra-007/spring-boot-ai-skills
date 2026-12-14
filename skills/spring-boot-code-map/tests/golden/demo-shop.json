@@ -1793,7 +1793,7 @@
      ".": "package"
     },
     "namespace": "javax",
-    "parser": 8,
+    "parser": 9,
     "project": "demo-shop",
     "properties": 3,
     "reparsed": 49,
