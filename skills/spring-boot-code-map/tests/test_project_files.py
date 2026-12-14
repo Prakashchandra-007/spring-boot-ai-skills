@@ -146,7 +146,7 @@ class JsonFilesTest(TemporaryFolderTest):
 class ParseCacheTest(TemporaryFolderTest):
     def test_hit_miss_and_save(self) -> None:
         path = str(self.root / "cache.json")
-        key = options_cache_key(True, 80)
+        key = options_cache_key(True, 80, 1)
         cache = ParseCache(path, key)
         record = {"package": "p", "imports": [], "classes": []}
         cache.put("A.java", "h1", record)  # type: ignore[arg-type]
@@ -154,11 +154,12 @@ class ParseCacheTest(TemporaryFolderTest):
         reloaded = ParseCache(path, key)
         self.assertEqual(reloaded.get("A.java", "h1"), record)
         self.assertIsNone(reloaded.get("A.java", "changed"))
-        self.assertIsNone(ParseCache(path, options_cache_key(False, 80)).get("A.java", "h1"))
+        self.assertIsNone(ParseCache(path, options_cache_key(False, 80, 1)).get("A.java", "h1"))
+        self.assertIsNone(ParseCache(path, options_cache_key(True, 80, 2)).get("A.java", "h1"))
 
     def test_other_format_version_is_ignored(self) -> None:
         path = self.root / "cache.json"
-        key = options_cache_key(True, 80)
+        key = options_cache_key(True, 80, 1)
         path.write_text(
             json.dumps({"_v": CACHE_FORMAT_VERSION - 1, "_opts": key, "files": {"A.java": {"h": "h", "r": {}}}})
         )
