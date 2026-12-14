@@ -133,6 +133,10 @@ class PropertiesTest(TemporaryFolderTest):
         text = "app:\n  topic: orders  # main\n  name: 'x'\n  list:\n    - a\n  text: |\n    long\n---\nserver:\n  port: 80\n"
         self.assertEqual(parse_simple_yaml(text), [("app.topic", "orders"), ("app.name", "x"), ("server.port", "80")])
 
+    def test_yaml_quoted_hash_and_block_text(self) -> None:
+        text = 'a:\n  topic: "orders#v1"  # note\n  sql: |\n    select: 1\n    from: t\n  next: "ok"\nb: 2\n'
+        self.assertEqual(parse_simple_yaml(text), [("a.topic", "orders#v1"), ("a.next", "ok"), ("b", "2")])
+
     def test_main_file_wins_over_profiles_and_first_key_wins(self) -> None:
         write_project(
             self.root,
