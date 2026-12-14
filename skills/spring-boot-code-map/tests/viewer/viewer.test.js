@@ -317,3 +317,52 @@ test("two-way: removing a class with no functions still shows up as a change", a
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+/* ---------- main interactions, driven the way a reader clicks and types ---------- */
+
+const hash = page => page.evaluate(() => decodeURIComponent(location.hash));
+const column = (page, title) => page.locator(".col").filter({has: page.locator("h3", {hasText: title})});
+const cardIds = (locator, attribute) => locator.evaluateAll((cards, name) => cards.map(card => card.dataset[name]), attribute);
+
+test("demo-shop: search ranks names first, works from the keyboard and opens the result", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  await go(page, "#/");
+
+  await page.keyboard.press("/");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "q", "/ moves focus to the search box");
+  await page.keyboard.type("order service");
+  const results = page.locator("#results div[data-href]");
+  assert.ok(await page.isVisible("#results"));
+  const labels = await results.evaluateAll(items => items.map(item => item.querySelector("b").textContent));
+  assert.equal(labels[0], "OrderService", "a class whose name starts with the first word comes first");
+  assert.ok(labels.every((label, i) => i === 0 || label !== labels[0]), "each result is listed once");
+
+  // Every result contains every word typed, in its name, id or description.
+  const allMatch = await page.evaluate(() => [...document.querySelectorAll("#results div[data-href]")]
+    .every(item => ["order", "service"].every(word => SEARCH_INDEX.find(entry => entry.href === item.dataset.href).key.includes(word))));
+  assert.ok(allMatch, "every result matches every word");
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator("#results div.act").count(), 1);
+  const second = await results.nth(1).getAttribute("data-href");
+  assert.match(await results.nth(1).getAttribute("class"), /act/, "arrow keys move the highlight");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  assert.equal(await page.evaluate(() => location.hash), second, "Enter opens the highlighted result");
+  assert.equal(await page.isVisible("#results"), false, "the result list closes after opening one");
+
+  await page.fill("#q", "zzz nothing like this");
+  assert.equal(await text(page, "#results"), "No matches");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible("#results"), false, "Escape closes the result list");
+
+  await page.fill("#q", "POST /api/orders");
+  const apiHit = page.locator("#results div[data-href]").first();
+  assert.match(await apiHit.innerText(), /POST \/api\/orders/, "API paths are searchable");
+  await apiHit.click();
+  await settle(page);
+  assert.match(await hash(page), /OrderController#placeOrder/, "clicking a result opens it");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

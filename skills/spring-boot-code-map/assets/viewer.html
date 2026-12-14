@@ -2120,10 +2120,13 @@ Object.values(METHODS).forEach(method => {
   });
 });
 
-// Every word must match; names starting with the first word rank highest.
+// Every word must match. A name that is exactly the words typed ("order service" -> OrderService) ranks
+// highest, then names starting with the first word, then names containing it.
 function search(query) {
   const terms = query.split(/\s+/);
-  const score = entry => (entry.name.startsWith(terms[0]) ? 10 : entry.name.includes(terms[0]) ? 5 : 0) + entry.weight;
+  const typedName = terms.join("");
+  const nameScore = name => name === typedName ? 20 : name.startsWith(terms[0]) ? 10 : name.includes(terms[0]) ? 5 : 0;
+  const score = entry => nameScore(entry.name) + entry.weight;
   return SEARCH_INDEX
     .filter(entry => terms.every(term => entry.key.includes(term)))
     .map(entry => ({entry, score: score(entry)}))
