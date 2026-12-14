@@ -206,9 +206,22 @@ def _find_type_body_start(code: str, position: int) -> Optional[int]:
 
 
 def _statement_start(code: str, position: int) -> int:
-    """First character after the closest ; { or } before ``position``."""
+    """First character after the closest ; { or } before ``position`` that is not inside parentheses.
+
+    Braces inside an annotation's arguments, as in ``@ComponentScan({"a", "b"})``, do not end the search.
+    """
     index = position - 1
-    while index >= 0 and code[index] not in ";{}":
+    paren_depth = 0
+    while index >= 0:
+        char = code[index]
+        if char == ")":
+            paren_depth += 1
+        elif char == "(":
+            if paren_depth == 0:
+                break  # an unclosed "(" also ends the statement
+            paren_depth -= 1
+        elif char in ";{}" and paren_depth == 0:
+            break
         index -= 1
     return index + 1
 

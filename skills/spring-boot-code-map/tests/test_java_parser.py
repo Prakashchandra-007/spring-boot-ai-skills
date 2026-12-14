@@ -108,6 +108,10 @@ class TypeDeclarationTest(unittest.TestCase):
         )["classes"]
         self.assertEqual([c["name"] for c in classes], ["A"])
 
+    def test_annotation_arrays_before_the_class_keep_all_annotations(self) -> None:
+        record = parse_class('@RestController @RequestMapping({"/v1", "/v2"}) class A { }')
+        self.assertEqual(record["annotations"], [["RestController", ""], ["RequestMapping", '{"/v1", "/v2"}']])
+
     def test_class_hash_changes_with_method_body(self) -> None:
         before = parse_class("class A { int f() { return 1; } }")
         after = parse_class("class A { int f() { return 2; } }")
