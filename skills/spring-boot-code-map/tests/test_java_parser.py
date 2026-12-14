@@ -113,6 +113,10 @@ class TypeDeclarationTest(unittest.TestCase):
         record = parse_class('@RestController @RequestMapping({"/v1", "/v2"}) class A { }')
         self.assertEqual(record["annotations"], [["RestController", ""], ["RequestMapping", '{"/v1", "/v2"}']])
 
+    def test_unclosed_parenthesis_before_a_class_ends_its_annotations(self) -> None:
+        record = parse_class('@Broken("x" @Keep class A { }')  # broken code: no crash, annotations after the "("
+        self.assertEqual(record["annotations"], [["Keep", ""]])
+
     def test_class_hash_changes_with_method_body(self) -> None:
         before = parse_class("class A { int f() { return 1; } }")
         after = parse_class("class A { int f() { return 2; } }")
@@ -275,8 +279,16 @@ class ChainedCallTest(unittest.TestCase):
         self.assertEqual(calls, [("Cart", "total", False), ("Cart", "total", False)])
 
     def test_unknown_starts_are_skipped(self) -> None:
-        # A cast, a parenthesised expression, an array element, a qualified name and explicit type arguments.
-        for body in ["((Foo) o).q();", "return (a).b();", "a[0].b().c();", "x.y.z().w();", "Foo.<T>of().x();"]:
+        # A cast, a parenthesised expression, an array element, a qualified name, explicit type arguments
+        # and an unbalanced ")" in broken code.
+        for body in [
+            "((Foo) o).q();",
+            "return (a).b();",
+            "a[0].b().c();",
+            "x.y.z().w();",
+            "Foo.<T>of().x();",
+            "x).y();",
+        ]:
             with self.subTest(body=body):
                 self.assertEqual(self.chained(body), [])
 
