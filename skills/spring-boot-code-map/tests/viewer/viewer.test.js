@@ -302,3 +302,18 @@ test("two-way: a module that calls back is drawn on both sides with its own arro
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("two-way: removing a class with no functions still shows up as a change", async () => {
+  const {page, errors} = await openMap("two-way");
+  // The page is built from the scan as is; pretend the second scan only removed an empty class.
+  const link = await page.evaluate(() => {
+    CHANGES.first = false;
+    CHANGES.removedClasses = [{id: "com.two.orders.Marker", name: "Marker"}];
+    byId("panel").innerHTML = homePanel();
+    const changes = [...document.querySelectorAll("#panel a")].find(a => a.dataset.href === "#/changes");
+    return changes ? changes.textContent : null;
+  });
+  assert.equal(link, "1 change since the previous scan →");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

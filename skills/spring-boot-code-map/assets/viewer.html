@@ -1403,8 +1403,9 @@ function highlight(key) {
 
 /* ======================= view: whole system ======================= */
 
+// Everything the "What changed" page lists.
 function changeCount() {
-  return ["added", "changed", "removed", "addedClasses"].reduce((total, key) => total + (CHANGES[key] || []).length, 0);
+  return ["addedClasses", "added", "changed", "removedClasses", "removed"].reduce((total, key) => total + (CHANGES[key] || []).length, 0);
 }
 
 // The side panel of the home view; also shown next to the text pages.
@@ -1426,7 +1427,7 @@ function homePanel() {
     <div class="explain">Each box is a <b>module</b> (an area of the business). Arrows mean “uses”. Hover a module to see what it depends on, click to open it. Inside you can click down to classes, then to single functions, and follow every call. Orange <b>changed</b> labels show what changed since the previous scan.</div>
     <h4>At a glance</h4><ul class="links"><li>${DATA.modules.length} modules · ${Object.keys(CLASSES).length} classes · ${META.methods} functions</li><li>${META.endpoints} API endpoints · ${triggers} jobs/listeners</li>${layerCounts}</ul>
     <h4>Start here</h4><ul class="links"><li><a data-href="#/endpoints">See every API and background job →</a></li>${flowLinks}
-    ${changes ? `<li><a data-href="#/changes">${changes} changes since the previous scan →</a></li>` : ""}</ul>
+    ${changes ? `<li><a data-href="#/changes">${plural(changes, "change")} since the previous scan →</a></li>` : ""}</ul>
     <h4>Colour key</h4><div class="legend">${legend}</div>
     <h4>Scan</h4><div class="tech">Scanned ${escapeHtml(META.scannedAt)} · ${META.javaFiles} Java files<br>${escapeHtml(META.root)}</div>`;
 }
