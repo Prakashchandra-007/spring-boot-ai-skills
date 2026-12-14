@@ -29,6 +29,7 @@ from code_map.descriptions import (
     next_batch,
     pending_item,
     progress,
+    readable_descriptions,
     short_id,
 )
 from code_map.json_files import read_json, write_json
@@ -63,7 +64,7 @@ def _read_descriptions(path: str) -> Descriptions:
     descriptions = read_json(path)
     if not isinstance(descriptions, dict):
         sys.exit(f"Cannot read {path}: it is not valid JSON (a merge conflict?). Fix the file and run again.")
-    return descriptions
+    return readable_descriptions(descriptions)
 
 
 def show_status(args: argparse.Namespace) -> None:

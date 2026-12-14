@@ -186,6 +186,25 @@ class PageTest(unittest.TestCase):
         )
         self.assertEqual(broken, ["Partly gone", "c"])
 
+    def test_hand_edited_descriptions_and_flows_do_not_stop_the_build(self) -> None:
+        shown, outdated = viewer_descriptions(
+            self.data, {"p.OrderService": "Written by hand", "p.OrderService#place(Order)": 3, "app": {"hash": "x"}}
+        )
+        self.assertEqual((shown, outdated), ({"p.OrderService": {"t": "Written by hand", "s": True}}, 1))
+        self.assertEqual(viewer_descriptions(self.data, ["not", "a", "map"]), ({}, 0))
+        flows = [
+            {"title": "No id", "steps": [{"m": "p.OrderService#place(Order)", "text": "Place it."}]},
+            {"id": "steps-as-text", "steps": ["p.OrderService#place(Order)"]},
+            {"id": "no-steps"},
+            "not a flow",
+        ]
+        shown_flows, broken = viewer_flows(self.data, flows)
+        self.assertEqual(
+            [(flow["id"], flow["title"], flow["outdated"]) for flow in shown_flows], [("flow-1", "No id", False)]
+        )
+        self.assertEqual(broken, ["steps-as-text", "no-steps", "flow 4 (not a flow)"])
+        self.assertEqual(viewer_flows(self.data, {"id": "a map"}), ([], ["flows.json (not a list of flows)"]))
+
     def test_render_escapes_closing_tags(self) -> None:
         page = render_page("<script>const D = /*__DATA__*/null;</script>", {"code": "</script><b>"})
         self.assertEqual(page, '<script>const D = {"code":"<\\/script><b>"};</script>')

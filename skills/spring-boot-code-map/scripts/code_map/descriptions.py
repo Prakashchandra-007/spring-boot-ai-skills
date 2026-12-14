@@ -45,6 +45,24 @@ class Progress(NamedTuple):
     done: int
 
 
+def readable_descriptions(saved: Any) -> Descriptions:
+    """The entries of a loaded descriptions.json that can be used, as ``{"text": ..., "hash": ...}``.
+
+    The file is meant to be written by ``describe.py apply``, but it may be edited by hand. A plain
+    ``"id": "text"`` entry is kept as a description of unknown code, so it shows as out of date and is
+    asked for again; entries that are neither are left out.
+    """
+    if not isinstance(saved, dict):
+        return {}
+    descriptions: Descriptions = {}
+    for item_id, entry in saved.items():
+        if isinstance(entry, str):
+            descriptions[item_id] = {"text": entry, "hash": ""}
+        elif isinstance(entry, dict) and isinstance(entry.get("text"), str):
+            descriptions[item_id] = entry
+    return descriptions
+
+
 def short_id(method_id: str) -> str:
     """``com.acme.OrderService#place(Order)`` -> ``OrderService.place``."""
     class_id, method = method_id.split("#", 1)
