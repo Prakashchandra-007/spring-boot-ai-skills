@@ -1729,8 +1729,9 @@ function renderClass(classId, methodId) {
 
   const outsideCards = outsideCalls.map((call, i) => `<div class="card" style="--c:#db2777" data-node="${nodeKey(methodId + "#x" + i, "c")}"><div class="lbl">Outside system</div><div class="t">${escapeHtml(OUTSIDE_CALL_LABELS[call.kind] || "Outside call")}</div><div class="d">${escapeHtml(call.target || "")}</div><div class="meta">${escapeHtml(call.type + "." + call.call)} · line ${call.line}</div></div>`).join("");
   const classMethodCard = id => methodCard(id, "b", {selected: id === methodId});
+  // Opened when it holds the selected function, so the selected card and its arrows are visible.
   const trivialFold = trivialMethods.length
-    ? `<details class="trivial"><summary>+ ${trivialMethods.length} simple getters/setters/constructors</summary>${trivialMethods.map(classMethodCard).join("")}</details>` : "";
+    ? `<details class="trivial"${trivialMethods.includes(methodId) ? " open" : ""}><summary>+ ${trivialMethods.length} simple getters/setters/constructors</summary>${trivialMethods.map(classMethodCard).join("")}</details>` : "";
   const callersHint = callerIds.length || advisedBy.length ? ""
     : method.endpoint ? "Called through its API URL" : method.trigger ? "Started automatically" : "No callers found";
   const callerCards = callerIds.map(id => methodCard(id, "a", {showClass: true, call: callBetween(METHODS[id], methodId)})).join("") +

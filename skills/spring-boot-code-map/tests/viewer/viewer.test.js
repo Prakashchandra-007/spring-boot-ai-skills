@@ -234,3 +234,20 @@ test("demo-shop: a short getter that is an API stays visible and searchable", as
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("demo-shop: opening a folded getter or constructor shows it", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  // A folded function can be reached from the "simple getters" fold itself, from flows and from links.
+  const folded = await page.evaluate(() => Object.values(METHODS)
+    .filter(method => isTrivial(method) && !method.builtin)
+    .map(method => method.id).slice(0, 12));
+  assert.ok(folded.length > 0, "the demo shop has folded functions");
+  for (const methodId of folded) {
+    await go(page, "#/c/" + encodeURIComponent(methodId.split("#")[0]) + "/" + encodeURIComponent(methodId));
+    const selected = page.locator(".card.sel[data-mid]");
+    assert.equal(await selected.count(), 1, "one selected card for " + methodId);
+    assert.ok(await selected.isVisible(), methodId + " is visible, not inside a closed fold");
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
