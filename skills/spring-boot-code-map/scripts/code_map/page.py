@@ -44,6 +44,10 @@ def render_page(template: str, data: ScanData) -> str:
     """The template with the data embedded as a JavaScript literal."""
     if DATA_PLACEHOLDER not in template:
         raise ValueError(f"viewer template has no {DATA_PLACEHOLDER} placeholder")
-    # "</" is escaped so a "</script>" inside code snippets cannot end the page's script element.
-    literal = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    # "</" is escaped so a "</script>" inside code snippets cannot end the page's script element, and "<!--"
+    # so that "<!--" followed by "<script" cannot put the HTML parser in a state where the real end tag is
+    # ignored. Both only occur inside JSON strings, where the escaped forms mean the same text.
+    literal = (
+        json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\u0021--")
+    )
     return template.replace(DATA_PLACEHOLDER, literal, 1)

@@ -190,6 +190,13 @@ class PageTest(unittest.TestCase):
         page = render_page("<script>const D = /*__DATA__*/null;</script>", {"code": "</script><b>"})
         self.assertEqual(page, '<script>const D = {"code":"<\\/script><b>"};</script>')
 
+    def test_render_escapes_comment_openers(self) -> None:
+        data = {"code": 'String page = "<!-- x --><script>";'}
+        page = render_page("<script>const D = /*__DATA__*/null;</script>", data)
+        self.assertNotIn("<!--", page)
+        literal = page[len("<script>const D = ") : -len(";</script>")]
+        self.assertEqual(json.loads(literal), data)
+
     def test_render_needs_the_placeholder(self) -> None:
         with self.assertRaises(ValueError):
             render_page("<html></html>", {})
