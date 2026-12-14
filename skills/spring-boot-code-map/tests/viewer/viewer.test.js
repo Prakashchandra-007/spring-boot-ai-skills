@@ -163,3 +163,35 @@ test("edge-project: the changes page lists what the second scan found", async ()
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("schedules are described in words, counting cron's seconds field", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const described = await page.evaluate(details => details.map(detail => scheduleText({kind: "scheduled", detail})), [
+    "cron = 0 0 2 * * *",
+    "cron = 30 15 9 * * MON-FRI",
+    "cron = 0 0 2 ? * *",
+    "cron = 0 15 * * * *",
+    "cron = 0 */5 * * * *",
+    "cron = */10 * * * * *",
+    "cron = */10 0 2 * * *",
+    "cron = 0 15 * * * MON",
+    "cron = 30 15 * * * *",
+    "fixedRate = 60000",
+    "fixedDelay = 5000"
+  ]);
+  assert.deepEqual(described, [
+    "every day at 02:00",
+    "on MON-FRI at 09:15:30",
+    "every day at 02:00",
+    "every hour at minute 15",
+    "every 5 minutes",
+    "every 10 seconds",
+    "cron */10 0 2 * * *",
+    "cron 0 15 * * * MON",
+    "cron 30 15 * * * *",
+    "every 1 minute(s)",
+    "every 5 second(s) after the previous run finishes"
+  ]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
