@@ -181,27 +181,45 @@ def parse_annotations(without_comments: str, code_only: str) -> List[Annotation]
         annotations.append([qualified_name.split(".")[-1], arguments])
 
 
+def _annotation_end(code_only: str, index: int) -> Optional[int]:
+    """End of the annotation (and its argument list) starting with the ``@`` at ``index``; None if it is not one."""
+    match = ANNOTATION_PATTERN.match(code_only, index)
+    if not match or match.group(1) == "interface":
+        return None
+    paren = _skip_whitespace(code_only, match.end())
+    if paren < len(code_only) and code_only[paren] == "(":
+        return find_closing_bracket(code_only, paren) + 1
+    return match.end()
+
+
 def remove_annotations(code_only: str) -> str:
     """The text with every annotation (and its argument list) replaced by one space."""
     pieces: List[str] = []
     copied_up_to = 0  # code_only[:copied_up_to] is already in pieces
     index = code_only.find("@")
-    length = len(code_only)
     while index >= 0:
-        match = ANNOTATION_PATTERN.match(code_only, index)
-        if match and match.group(1) != "interface":
-            end = match.end()
-            paren = _skip_whitespace(code_only, end)
-            if paren < length and code_only[paren] == "(":
-                end = find_closing_bracket(code_only, paren) + 1
-            pieces.append(code_only[copied_up_to:index])
-            pieces.append(" ")
-            copied_up_to = end
-            index = code_only.find("@", end)
-        else:
+        end = _annotation_end(code_only, index)
+        if end is None:
             index = code_only.find("@", index + 1)
+            continue
+        pieces.append(code_only[copied_up_to:index])
+        pieces.append(" ")
+        copied_up_to = end
+        index = code_only.find("@", end)
     pieces.append(code_only[copied_up_to:])
     return "".join(pieces)
+
+
+def first_paren_outside_annotations(code_only: str) -> int:
+    """Index of the first ``(`` that does not open an annotation's arguments (a parameter list), or -1."""
+    index = 0
+    while index < len(code_only):
+        char = code_only[index]
+        if char == "(":
+            return index
+        end = _annotation_end(code_only, index) if char == "@" else None
+        index = end if end is not None else index + 1
+    return -1
 
 
 def simple_type_name(type_text: Optional[str]) -> str:

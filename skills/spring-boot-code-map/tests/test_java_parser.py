@@ -169,8 +169,7 @@ class MethodTest(unittest.TestCase):
         place = self.methods["place"]
         self.assertEqual(place["return_type"], "Order")
         self.assertEqual(place["modifiers"], ["public"])
-        # Parameter annotations (@Valid) are currently listed with the method's own annotations.
-        self.assertEqual(place["annotations"], [["Transactional", ""], ["Valid", ""]])
+        self.assertEqual(place["annotations"], [["Transactional", ""]])  # @Valid belongs to a parameter
         self.assertEqual(place["doc"], "Places an order.")
         self.assertEqual([p["type"] for p in place["params"]], ["Long", "List<Item>", "String[]"])
         self.assertFalse(place["is_abstract"])
@@ -195,6 +194,14 @@ class MethodTest(unittest.TestCase):
         self.assertEqual(
             calls, [("repository", "findById", 1), ("items", "forEach", 1), ("this", "check", -1), (None, "save", 2)]
         )
+
+    def test_annotations_with_parentheses_before_the_parameters(self) -> None:
+        record = parse_class(
+            'class A { @GetMapping("/x") @Timed(value = "t") Foo get(@PathVariable("id") Long id) {} }'
+        )
+        method = record["methods"][0]
+        self.assertEqual(method["annotations"], [["GetMapping", '"/x"'], ["Timed", 'value = "t"']])
+        self.assertEqual(method["params"], [{"type": "Long", "name": "id"}])
 
     def test_statements_are_not_methods(self) -> None:
         record = parse_class("class A { static { init(); } { other(); } int x = compute(); }")

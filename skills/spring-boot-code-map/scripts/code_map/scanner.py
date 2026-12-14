@@ -26,7 +26,7 @@ from .project_files import build_module_of, find_java_files, is_excluded, load_s
 from .records import FileRecord
 from .spring_wiring import BeanRegistry, ValueResolver, collect_effective_annotations
 
-PARSER_VERSION = 7  # shown in data.json; bump when the scan output changes meaning
+PARSER_VERSION = 8  # shown in data.json; bump when the scan output changes meaning
 OUTPUT_FOLDER = ".project-map"
 EMPTY_FILE_RECORD: FileRecord = {"package": "", "imports": [], "classes": []}
 JAVAX_EE_PACKAGES = re.compile(r"javax\.(persistence|validation|servlet|annotation|transaction|inject)")

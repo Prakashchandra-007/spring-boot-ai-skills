@@ -23,6 +23,7 @@ from .java_source import (
     MaskedSource,
     clean_javadoc,
     find_closing_bracket,
+    first_paren_outside_annotations,
     mask_source,
     parse_annotations,
     remove_annotations,
@@ -319,15 +320,19 @@ def _parse_member(
     header_code = masked.code_only[start:end]
     if not header_code.strip():
         return
-    annotations = parse_annotations(masked.without_comments[start:end], header_code)
+    header_with_strings = masked.without_comments[start:end]
     signature = " ".join(remove_annotations(header_code).split())
     if not signature or signature == "static":
         return
     first_paren = signature.find("(")
     first_equals = signature.find("=")
     if first_paren == -1 or (first_equals != -1 and first_equals < first_paren):
-        record["fields"].extend(_parse_fields(signature, masked.without_comments[start:end], annotations))
+        annotations = parse_annotations(header_with_strings, header_code)
+        record["fields"].extend(_parse_fields(signature, header_with_strings, annotations))
         return
+    # Parameter annotations (@PathVariable, @Valid ...) belong to the parameters, not the method.
+    parameters_start = first_paren_outside_annotations(header_code)
+    annotations = parse_annotations(header_with_strings[:parameters_start], header_code[:parameters_start])
     method = _parse_method(record, signature, annotations, start, end, body, context)
     if method is not None:
         record["methods"].append(method)
