@@ -199,3 +199,22 @@ test("schedules are described in words, counting cron's seconds field", async ()
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("automatic summaries read function names, including odd ones", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const summaries = await page.evaluate(() => {
+    const cls = Object.keys(CLASSES).find(id => CLASSES[id].name === "OrderServiceImpl");
+    return ["placeOrder", "_init", "__", "getHTTPStatus", "sync_stock_levels", "<init>"]
+      .map(name => methodNameSummary({name, cls}));
+  });
+  assert.deepEqual(summaries, [
+    "Place order.",
+    "Sets up.",
+    "No description yet for OrderServiceImpl.__().",
+    "Gets http status.",
+    "Synchronises stock levels.",
+    "Creates a OrderServiceImpl and receives the parts it needs."
+  ]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});

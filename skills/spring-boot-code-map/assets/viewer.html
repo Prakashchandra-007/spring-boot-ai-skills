@@ -919,11 +919,12 @@ const encode = encodeURIComponent;
 const plural = (count, word) => count + " " + word + (count === 1 ? "" : "s");
 const byId = id => document.getElementById(id);
 
-// "placeOrderNow" -> "place order now"
+// "placeOrderNow" -> "place order now"; "_init" -> "init"
 const identifierWords = name => name
   .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
   .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-  .replace(/_/g, " ")
+  .replace(/_+/g, " ")
+  .trim()
   .toLowerCase();
 
 // The same function or class can be drawn in several columns at once, so each card gets a DOM key made
