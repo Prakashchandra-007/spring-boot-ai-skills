@@ -1,5 +1,9 @@
-// Browser test of assets/viewer.html: opens the built map of the demo shop and of the edge-case fixture,
-// visits every view and checks that nothing throws and that the main content is there.
+// Browser test of assets/viewer.html. Opens the built maps of the demo shop, the edge-case fixture (scanned
+// twice, so it has changes) and a small two-module project, then:
+//   * visits every view and checks that nothing throws and that every arrow joins two visible cards;
+//   * drives the main interactions as a reader would: search and the API filter, clicking from the
+//     system down to a function and back with breadcrumbs, callers and callees, the APIs page, guided
+//     flows and the What changed page.
 //
 // Run from skills/spring-boot-code-map (needs Node 18+ and Playwright with Chromium):
 //   node --test tests/viewer/viewer.test.js
@@ -363,6 +367,219 @@ test("demo-shop: search ranks names first, works from the keyboard and opens the
   await apiHit.click();
   await settle(page);
   assert.match(await hash(page), /OrderController#placeOrder/, "clicking a result opens it");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: the API filter narrows by path, verb, class and description", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  await go(page, "#/endpoints");
+  const pathsShown = () => page.locator("table.t b.path").evaluateAll(cells => cells.map(cell => cell.textContent));
+  const all = await page.evaluate(() => Object.values(METHODS).filter(method => method.endpoint).length);
+  assert.equal((await pathsShown()).length, all, "every endpoint is listed");
+
+  await page.fill("#epf", "DELETE");
+  const deletes = await page.evaluate(() => Object.values(METHODS)
+    .filter(method => method.endpoint && method.endpoint.verb === "DELETE").map(method => method.endpoint.path).sort());
+  assert.deepEqual((await pathsShown()).sort(), deletes);
+
+  await page.fill("#epf", "inventorycontroller");
+  const inventory = await page.evaluate(() => Object.values(METHODS)
+    .filter(method => method.endpoint && CLASSES[method.cls].name === "InventoryController").length);
+  assert.equal((await pathsShown()).length, inventory, "class names match, ignoring case");
+  assert.ok(inventory > 0);
+
+  await page.fill("#epf", "/api/orders");
+  assert.ok((await pathsShown()).every(path => path.startsWith("/api/orders")));
+  assert.equal(await page.inputValue("#epf"), "/api/orders", "the typed text stays in the box");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: clicking down from the system to a function and back with breadcrumbs", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  await go(page, "#/");
+  assert.match(await page.getAttribute('#nav a[data-nav="home"]', "class"), /on/, "Map is the current tab");
+
+  await page.click('.card[data-mod="order"]');
+  await settle(page);
+  assert.equal(await hash(page), "#/m/order");
+  assert.equal(await text(page, "#panel h2"), "Order");
+  assert.match(await text(page, "#crumbs"), /Whole system\s*›\s*Order/);
+
+  const service = page.locator('.card[data-cid="com.acme.shop.order.OrderServiceImpl"]').first();
+  await service.click();
+  assert.equal(await hash(page), "#/m/order", "a first click only selects the class");
+  assert.equal(await text(page, "#panel h2"), "OrderServiceImpl");
+  assert.match(await service.getAttribute("class"), /\bsel\b/);
+  assert.ok(await page.locator("#canvas .card.dim").count() > 0, "classes it does not touch are dimmed");
+  await service.click();
+  await settle(page);
+  assert.equal(await hash(page), "#/c/com.acme.shop.order.OrderServiceImpl", "a second click opens the class");
+  const opened = await text(page, "#panel h2");
+  assert.match(opened, /\(\)$/, "the class view opens on one of its functions");
+
+  const cancel = page.locator('#canvas .card[data-mid="com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)"]').first();
+  await cancel.click();
+  await settle(page);
+  assert.equal(await text(page, "#panel h2"), "cancelOrder()");
+  assert.match(await text(page, "#crumbs"), /Whole system\s*›\s*Order\s*›\s*OrderServiceImpl\s*›\s*cancelOrder\(\)/);
+
+  await page.click('#crumbs a:has-text("OrderServiceImpl")');
+  await settle(page);
+  assert.equal(await hash(page), "#/c/com.acme.shop.order.OrderServiceImpl");
+  await page.click('#crumbs a:has-text("Order")');
+  await settle(page);
+  assert.equal(await hash(page), "#/m/order");
+  assert.equal(await text(page, "#panel h2"), "OrderServiceImpl", "the module view remembers the selected class");
+  await page.click('#crumbs a:has-text("Whole system")');
+  await settle(page);
+  assert.equal(await hash(page), "#/");
+
+  // Ghost classes from other modules open straight away.
+  await go(page, "#/m/order");
+  const ghost = page.locator(".card[data-ghost]").first();
+  const ghostId = await ghost.getAttribute("data-cid");
+  await ghost.click();
+  await settle(page);
+  assert.equal(await hash(page), "#/c/" + ghostId);
+
+  for (const [nav, route] of [["endpoints", "#/endpoints"], ["flows", "#/flows"], ["changes", "#/changes"], ["home", "#/"]]) {
+    await page.click(`#nav a[data-nav="${nav}"]`);
+    await settle(page);
+    assert.equal(await hash(page), route);
+    assert.match(await page.getAttribute(`#nav a[data-nav="${nav}"]`, "class"), /on/);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: the function view shows its callers and callees from the data", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const placeOrder = "com.acme.shop.order.OrderServiceImpl#placeOrder(PlaceOrderRequest)";
+  await go(page, "#/c/" + encodeURIComponent("com.acme.shop.order.OrderServiceImpl") + "/" + encodeURIComponent(placeOrder));
+  const expected = await page.evaluate(id => ({
+    callers: [...new Set((callersOf[id] || []).map(caller => caller.from))],
+    callees: visibleCallees(METHODS[id]),
+    outside: METHODS[id].ext.length
+  }), placeOrder);
+
+  assert.deepEqual(await cardIds(column(page, "Who calls it").locator(".card[data-mid]"), "mid"), expected.callers);
+  assert.deepEqual(await cardIds(column(page, "placeOrder() calls").locator(".card[data-mid]"), "mid"), expected.callees,
+    "callees are listed in code order");
+  assert.equal(await column(page, "placeOrder() calls").locator(".card:not([data-mid])").count(), expected.outside,
+    "one card per outside call");
+  assert.match(await text(page, "#panel"), new RegExp(`Who calls it \\(${expected.callers.length}\\)`, "i"));
+  assert.ok(await page.locator("#canvas .card.sel").count() === 1, "the function is highlighted in its class");
+
+  // The event sent to the loyalty listener is labelled with its channel.
+  const viaEvent = column(page, "placeOrder() calls").locator('.card[data-mid*="LoyaltyService#onOrderPlaced"]');
+  assert.match(await viaEvent.innerText(), /via Spring event: OrderPlacedEvent/);
+
+  // Clicking a callee follows it; its caller list now includes placeOrder.
+  const callee = expected.callees[0];
+  await column(page, "placeOrder() calls").locator(`.card[data-mid="${callee}"]`).click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => decodeURIComponent(location.hash.split("/").pop())), callee);
+  assert.ok((await cardIds(column(page, "Who calls it").locator(".card[data-mid]"), "mid")).includes(placeOrder));
+
+  // ...and clicking that caller goes back.
+  await column(page, "Who calls it").locator(`.card[data-mid="${placeOrder}"]`).click();
+  await settle(page);
+  assert.equal(await text(page, "#panel h2"), "placeOrder()");
+
+  // A same-class call to a @Transactional function carries the proxy warning on both ends.
+  const cancelUnpaid = "com.acme.shop.order.OrderServiceImpl#cancelUnpaidOrders()";
+  await go(page, "#/c/" + encodeURIComponent("com.acme.shop.order.OrderServiceImpl") + "/" + encodeURIComponent(cancelUnpaid));
+  assert.match(await column(page, "cancelUnpaidOrders() calls").innerText(), /@Transactional, aspect skipped/);
+  await go(page, "#/c/" + encodeURIComponent("com.acme.shop.order.OrderServiceImpl") + "/" +
+    encodeURIComponent("com.acme.shop.order.OrderServiceImpl#cancelOrder(Long,String)"));
+  assert.match(await text(page, "#panel .warnbox"), /Proxy bypassed: cancelUnpaidOrders\(\) calls this/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: the APIs page lists every entry point and outside call, with working links", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  await go(page, "#/endpoints");
+  const expected = await page.evaluate(() => ({
+    endpoints: Object.values(METHODS).filter(method => method.endpoint).length,
+    triggers: Object.values(METHODS).filter(method => method.trigger).length,
+    outside: Object.values(METHODS).reduce((total, method) => total + (method.ext || []).length, 0),
+    modules: new Set(Object.values(METHODS).filter(method => method.endpoint).map(method => CLASSES[method.cls].module)).size
+  }));
+  const tables = page.locator("#canvas table.t");
+  assert.equal(await tables.count(), expected.modules + 2, "one table per module with APIs, then jobs, then outside calls");
+  assert.equal(await page.locator("#canvas table.t span.verb").count(), expected.endpoints);
+  assert.equal(await tables.nth(expected.modules).locator("tr").count() - 1, expected.triggers);
+  assert.equal(await tables.nth(expected.modules + 1).locator("tr").count() - 1, expected.outside);
+  assert.match(await tables.nth(expected.modules).innerText(), /every day at 02:00|every \d+ (minute|second|hour)/,
+    "schedules are described in words");
+
+  // The Kafka send is linked to the listener that receives it.
+  const kafkaRow = tables.nth(expected.modules + 1).locator("tr", {hasText: "order-events"}).first();
+  assert.match(await kafkaRow.innerText(), /OrderEventListener\.onOrderEvent\(\)/);
+  await kafkaRow.locator("td").last().locator("a").first().click();
+  await settle(page);
+  assert.match(await hash(page), /OrderEventListener#onOrderEvent/);
+
+  // "trace" opens the flow of an API.
+  await go(page, "#/endpoints");
+  const firstApi = page.locator("#canvas table.t").first().locator("tr:has(span.verb)").first();
+  const code = await firstApi.locator("td").nth(3).innerText();
+  await firstApi.locator("a", {hasText: "trace"}).click();
+  await settle(page);
+  assert.match(await hash(page), /^#\/t\//);
+  assert.equal(await text(page, "#canvas h2"), "Flow of " + code);
+  assert.ok(await page.locator("#tree li").count() > 1, "the trace lists the steps");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("edge-project: what changed lists every change with links, and changed cards are labelled", async () => {
+  const {page, errors} = await openMap("edge-project");
+  await go(page, "#/");
+  const changes = await page.evaluate(() => CHANGES);
+  const total = ["addedClasses", "added", "changed", "removedClasses", "removed"].reduce((sum, key) => sum + changes[key].length, 0);
+  await page.click('#panel a[data-href="#/changes"]');
+  await settle(page);
+  assert.equal(await hash(page), "#/changes");
+  assert.equal(total > 0, true);
+  const page_ = await text(page, "#canvas");
+  assert.match(page_, new RegExp(`New classes \\(${changes.addedClasses.length}\\)`, "i"));
+  assert.match(page_, new RegExp(`New functions \\(${changes.added.length}\\)`, "i"));
+  assert.match(page_, new RegExp(`Changed functions \\(${changes.changed.length}\\)`, "i"));
+  assert.match(page_, new RegExp(`Removed \\(${changes.removedClasses.length + changes.removed.length}\\)`, "i"));
+  assert.match(page_, new RegExp(`Compared with the scan of ${changes.since.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+
+  // A changed function opens on the map, where its card and class carry the "changed" label.
+  const changedId = changes.changed[0];
+  const link = page.locator(".sect", {hasText: "Changed functions"}).locator("+ ul a").first();
+  await link.click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => decodeURIComponent(location.hash.split("/").pop())), changedId);
+  assert.match(await page.locator(`#canvas .card[data-mid="${changedId}"]`).first().getAttribute("class"), /\bchg\b/);
+  await go(page, "#/m/" + encodeURIComponent(await page.evaluate(id => CLASSES[METHODS[id].cls].module, changedId)));
+  const changedClass = await page.evaluate(id => METHODS[id].cls, changedId);
+  assert.match(await page.locator(`#canvas .card[data-cid="${changedClass}"]`).first().getAttribute("class"), /\bchg\b/);
+
+  // A new class is labelled "new".
+  await go(page, "#/changes");
+  await page.locator(".sect", {hasText: "New classes"}).locator("+ ul a").first().click();
+  await settle(page);
+  const newClass = changes.addedClasses[0];
+  assert.equal(await hash(page), "#/c/" + newClass);
+  await go(page, "#/m/" + encodeURIComponent(await page.evaluate(id => CLASSES[id].module, newClass)));
+  assert.match(await page.locator(`#canvas .card[data-cid="${newClass}"]`).first().getAttribute("class"), /\bchg new\b/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("demo-shop: the first scan says there is nothing to compare yet", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  await go(page, "#/changes");
+  assert.match(await text(page, "#canvas .sub"), /This is the first scan/);
+  assert.equal(await page.locator('#panel a[data-href="#/changes"]').count(), 0, "no change link on the home panel");
   assert.deepEqual(errors, []);
   await page.close();
 });
