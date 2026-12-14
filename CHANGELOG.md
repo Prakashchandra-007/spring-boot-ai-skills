@@ -12,7 +12,10 @@
   function per view, a header documenting routes and data, formatted CSS and no inline styles. Every view of
   the demo shop and the fixture project renders the same as before (DOM compared on 522 views, screenshots on
   about 200). The empty flows page now says "Ask your assistant" instead of "Ask Claude".
-- `examples/demo-shop-code-map.html` was rebuilt with the current page template (same data).
+- `examples/demo-shop-code-map.html` was rebuilt with the current page template (same data), including the
+  later endpoint filter and home view changes.
+- The README was reorganised: a quick start, a complete table of contents, one copy of each screenshot, and
+  wording checked against the current scripts and skills.
 - Re-scans are faster: on macrozheng/mall a re-scan with no changes went from 2.8 s to 0.6 s.
 - Large projects scan faster (same output): aspect matching, picking between classes with the same name,
   linking message sends to listeners and removing annotations while parsing no longer compare everything
