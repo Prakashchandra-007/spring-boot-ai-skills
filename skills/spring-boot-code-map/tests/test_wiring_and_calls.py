@@ -344,6 +344,18 @@ class AspectTest(unittest.TestCase):
         # place() calls audit() on itself, so the aspects around audit() do not run for that call.
         self.assertEqual(methods["p.svc.OrderService#place()"]["calls"][0]["selfCall"], ["aspect"])
 
+    def test_execution_with_an_annotation_needs_that_annotation(self) -> None:
+        with project_model(self.FILES) as model:
+            targets = aspects.find_advice_targets(model.index, model.beans.names_of(), set())
+        matcher = PointcutMatcher(targets, {})
+        self.assertEqual(
+            matcher.matches("execution(@p.Tracked * *(..))", "p.Timing", {}), {"p.svc.OrderService#audit()"}
+        )
+        self.assertEqual(
+            matcher.matches("execution(* p.svc.*.*(..))", "p.Timing", {}),
+            {"p.svc.OrderService#audit()", "p.svc.OrderService#place()", "p.svc.OrderService#packagePrivate()"},
+        )
+
     def test_unknown_pointcut_matches_nothing(self) -> None:
         matcher = PointcutMatcher([], {})
         self.assertIsNone(matcher.matches("missing()", "p.A", {}))

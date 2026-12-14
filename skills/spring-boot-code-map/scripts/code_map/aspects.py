@@ -241,6 +241,8 @@ class PointcutMatcher:
         if not method_pattern:
             return None
         prefix_words = method_pattern.group(1).split()
+        # execution(@Audited * *(..)) only matches methods carrying that annotation.
+        required_annotations = {simple_type_name(word[1:]) for word in prefix_words if word.startswith("@")}
         declaring = method_pattern.group(2)
         if "." in declaring.replace("..", "\x00"):
             type_part, name_part = declaring.rsplit(".", 1)
@@ -258,7 +260,9 @@ class PointcutMatcher:
                 name_matched = name_matches.get(t.method_name)
                 if name_matched is None:
                     name_matched = name_matches[t.method_name] = name_regex.match(t.method_name) is not None
-                if name_matched and (not public_only or "public" in t.modifiers or "default" in t.modifiers):
+                if not name_matched or not required_annotations <= t.method_annotations:
+                    continue
+                if not public_only or "public" in t.modifiers or "default" in t.modifiers:
                     matched.add(t.method_id)
         return matched
 
