@@ -17,6 +17,13 @@ class ParameterRecord(TypedDict):
     name: str
 
 
+class ChainStep(TypedDict):
+    """One call in a chain such as ``orders.find(id).total()``: here ``find`` with 1 argument."""
+
+    method: str
+    arg_count: int
+
+
 class RawCall(TypedDict, total=False):
     """A call or method reference found in a method body, before it is resolved to a target."""
 
@@ -26,6 +33,9 @@ class RawCall(TypedDict, total=False):
     line: int
     first_string: Optional[str]  # the first argument when it is a string literal
     args: List[str]  # argument source text (max 4); only for calls with a receiver
+    # For a call on the result of other calls, those calls in order: total() in orders.find(id).total()
+    # has receiver "orders" and via [find]. The receiver is None when the chain starts with a bare call.
+    via: List[ChainStep]
 
 
 class FieldRecord(TypedDict):

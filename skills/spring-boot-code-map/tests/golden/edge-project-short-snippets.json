@@ -3421,7 +3421,12 @@
      "abstract": false,
      "annArgs": {},
      "anns": [],
-     "calls": [],
+     "calls": [
+      {
+       "line": 12,
+       "to": "com.edge.orders.support.Outer.Inner#lookup(String)"
+      }
+     ],
      "cls": "com.edge.orders.support.Outer",
      "ctor": false,
      "doc": "",

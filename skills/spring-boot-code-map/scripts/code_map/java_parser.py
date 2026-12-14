@@ -30,7 +30,7 @@ from .java_source import (
     split_top_level,
     text_hash,
 )
-from .records import ClassRecord, FieldRecord, FileRecord, MethodRecord, ParameterRecord, RawCall
+from .records import ChainStep, ClassRecord, FieldRecord, FileRecord, MethodRecord, ParameterRecord, RawCall
 
 TYPE_DECLARATION = re.compile(
     r"(?<![\w.$@])(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)|@\s*interface\s+([A-Za-z_$][\w$]*)"
@@ -51,6 +51,10 @@ LOCAL_VARIABLE = re.compile(
 VAR_WITH_NEW = re.compile(r"\bvar\s+([a-z_$][\w$]*)\s*=\s*new\s+([A-Z][\w$]*)")
 CALL_WITH_RECEIVER = re.compile(r"(?<![\w.$])(?:this\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\.\s*([A-Za-z_$][\w$]*)\s*\(")
 BARE_CALL = re.compile(r"(?<![\w.$@:])([a-z_$][\w$]*)\s*\(")
+CALL_ON_CALL_RESULT = re.compile(r"\)\s*\.\s*([A-Za-z_$][\w$]*)\s*\(")
+# What stands before the "(" of a call: "new Type" / "new Type<>" (a constructor) or a method name.
+CALLED_NAME = re.compile(r"(?:\bnew\s+([A-Za-z_$][\w$.]*)\s*(?:<[^()]*>)?|([A-Za-z_$][\w$]*))\s*$")
+RECEIVER_BEFORE_DOT = re.compile(r"(?<![\w$.])(?:this\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\.\s*$")
 METHOD_REFERENCE = re.compile(r"(?<![\w.$])(?:this\s*\.\s*)?([A-Za-z_$][\w$]*)\s*::\s*([A-Za-z_$][\w$]*)")
 NEW_INSTANCE = re.compile(r"\bnew\s+([A-Z][\w$]*(?:\.[A-Z][\w$]*)*)\s*[<(]")
 ENDS_WITH_NEW = re.compile(r"\bnew\s*$")
@@ -86,6 +90,7 @@ NOT_A_RETURN_TYPE = ("new", "return", "else")
 MAX_CALL_ARGUMENTS_KEPT = 4
 MAX_ARGUMENT_TEXT = 160
 MAX_CREATED_TYPES = 20
+LOOK_BEHIND_CHARACTERS = 200  # how far back from a "(" to look for the called name and its receiver
 
 
 class ParseOptions(NamedTuple):
@@ -524,6 +529,24 @@ def find_calls(body_code: str, body_with_strings: str, body_offset: int, lines: 
                 "first_string": first_string,
             }
         )
+    for match in CALL_ON_CALL_RESULT.finditer(body_code):
+        chain = _call_chain(body_code, match.start())
+        if chain is None:
+            continue
+        receiver, via = chain
+        paren = match.end() - 1
+        arg_count, first_string = _argument_count_and_first_string(body_code, body_with_strings, paren)
+        call: RawCall = {
+            "receiver": receiver,
+            "method": match.group(1),
+            "arg_count": arg_count,
+            "line": lines.line_of(body_offset + match.start(1)),
+            "first_string": first_string,
+            "args": _argument_texts(body_code, body_with_strings, paren),
+        }
+        if via:
+            call["via"] = via
+        calls.append(call)
     for match in METHOD_REFERENCE.finditer(body_code):
         if match.group(2) == "new":
             continue
@@ -540,11 +563,62 @@ def find_calls(body_code: str, body_with_strings: str, body_offset: int, lines: 
     return calls
 
 
+def _call_chain(code: str, close_paren: int) -> Optional[Tuple[Optional[str], List[ChainStep]]]:
+    """Where the value of the call ending at ``close_paren`` comes from, as (receiver, calls made from it).
+
+    ``orders.find(id)`` gives ("orders", [find]); ``load().items()`` gives (None, [load, items]);
+    ``new Cart()`` gives ("Cart", []), read like a static call on the type. None when the value comes
+    from something else, such as a cast in parentheses or a qualified name.
+    """
+    open_paren = _find_opening_paren(code, close_paren)
+    if open_paren < 0:
+        return None
+    window_start = max(0, open_paren - LOOK_BEHIND_CHARACTERS)
+    called = CALLED_NAME.search(code, window_start, open_paren)
+    if called is None:
+        return None
+    if called.group(1):
+        return called.group(1).split(".")[-1], []
+    name = called.group(2)
+    if name in NOT_A_CALL:
+        return None
+    step: ChainStep = {"method": name, "arg_count": _argument_count(code[open_paren + 1 : close_paren])}
+    before_name = code[window_start : called.start()].rstrip()
+    if not before_name.endswith("."):
+        # A bare call, unless the name follows a method reference "::" or explicit type arguments "<T>".
+        is_bare_call = before_name.endswith("->") or not before_name.endswith(("@", "::", ">"))
+        return (None, [step]) if is_bare_call else None
+    before_dot = before_name[:-1].rstrip()
+    if before_dot.endswith(")"):
+        earlier = _call_chain(code, window_start + len(before_dot) - 1)
+        return (earlier[0], [*earlier[1], step]) if earlier else None
+    receiver = RECEIVER_BEFORE_DOT.search(before_name)
+    return (receiver.group(1), [step]) if receiver else None
+
+
+def _find_opening_paren(code: str, close_paren: int) -> int:
+    """Index of the ``(`` matching the ``)`` at ``close_paren``, or -1."""
+    depth = 0
+    for index in range(close_paren, -1, -1):
+        char = code[index]
+        if char == ")":
+            depth += 1
+        elif char == "(":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _argument_count(arguments: str) -> int:
+    """Number of arguments in the text between a call's parentheses."""
+    return len(split_top_level(arguments)) if arguments.strip() else 0
+
+
 def _argument_count_and_first_string(code: str, with_strings: str, paren: int) -> Tuple[int, Optional[str]]:
     """Argument count of the call whose ``(`` is at ``paren``, and its first argument if it is a string literal."""
     close = find_closing_bracket(code, paren)
-    inner = code[paren + 1 : close]
-    count = len(split_top_level(inner)) if inner.strip() else 0
+    count = _argument_count(code[paren + 1 : close])
     literal = LEADING_STRING_LITERAL.match(with_strings[paren + 1 : close])
     return count, literal.group(1) if literal else None
 

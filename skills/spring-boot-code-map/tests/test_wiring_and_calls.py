@@ -203,6 +203,51 @@ class CallGraphTest(unittest.TestCase):
         self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", {"selfCall": ["Transactional"]})])
         self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
 
+    def test_calls_on_call_results_follow_return_types(self) -> None:
+        files = {
+            "src/main/java/p/Order.java": """
+                package p;
+                public class Order { public Total total() { return null; } public Optional<Order> copy() { return null; } }
+            """,
+            "src/main/java/p/Total.java": "package p;\npublic class Total { public long cents() { return 0; } }",
+            "src/main/java/p/Shop.java": """
+                package p;
+                @Service public class Shop {
+                    private OrderRepository repository;
+                    private WebClient web;
+                    public Order load(Long id) { return null; }
+                    public long price(Long id) { return load(id).total().cents(); }
+                    public void other(Long id) { repository.findById(id).orElseThrow(); new Order().total(); }
+                    public void remote() { web.get().uri("/x").retrieve(); }
+                    public void unknownStep(Order order) { order.copy().get().total(); }
+                    class Helper { long fromOuter(Long id) { return load(id).total().cents(); } }
+                }
+            """,
+            "src/main/java/p/OrderRepository.java": """
+                package p;
+                public interface OrderRepository extends JpaRepository<Order, Long> { }
+            """,
+        }
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        self.assertEqual(
+            calls_of(methods, "p.Shop#price(Long)"),
+            [("p.Shop#load(Long)", {}), ("p.Order#total()", {}), ("p.Total#cents()", {})],
+        )
+        # The repository method is inherited from Spring Data, so what it returns is not known.
+        self.assertEqual(
+            calls_of(methods, "p.Shop#other(Long)"), [("p.OrderRepository#findById(*)", {}), ("p.Order#total()", {})]
+        )
+        # A chain on an outside client stays one outside call.
+        self.assertEqual([call["call"] for call in methods["p.Shop#remote()"]["ext"]], ["get"])
+        # A chain that starts with a bare call in a nested class can start in the outer class.
+        self.assertEqual(
+            calls_of(methods, "p.Shop.Helper#fromOuter(Long)"),
+            [("p.Shop#load(Long)", {}), ("p.Order#total()", {}), ("p.Total#cents()", {})],
+        )
+        # Optional<Order>.get() is not a project method, so the chain stops there.
+        self.assertEqual(calls_of(methods, "p.Shop#unknownStep(Order)"), [("p.Order#copy()", {})])
+
     def test_outside_system_calls(self) -> None:
         with project_model(ORDERS) as model:
             methods = build_output(model).methods

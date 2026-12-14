@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from typing import List, Optional, Tuple
 
 from support import java, parse_class
 
@@ -194,10 +195,18 @@ class MethodTest(unittest.TestCase):
 
     def test_calls_in_body(self) -> None:
         calls = [(c["receiver"], c["method"], c["arg_count"]) for c in self.methods["place"]["calls"]]
-        # Known limit: a call chained on a call result (findById(id).orElseThrow()) is not recorded.
         self.assertEqual(
-            calls, [("repository", "findById", 1), ("items", "forEach", 1), ("this", "check", -1), (None, "save", 2)]
+            calls,
+            [
+                ("repository", "findById", 1),
+                ("repository", "orElseThrow", 0),
+                ("items", "forEach", 1),
+                ("this", "check", -1),
+                (None, "save", 2),
+            ],
         )
+        chained = self.methods["place"]["calls"][1]
+        self.assertEqual(chained["via"], [{"method": "findById", "arg_count": 1}])
 
     def test_annotations_with_parentheses_before_the_parameters(self) -> None:
         record = parse_class(
@@ -231,6 +240,45 @@ class MethodTest(unittest.TestCase):
         self.assertNotIn("snippet", without["methods"][0])
         short = parse_java_file(source, "A.java", ParseOptions(snippet_lines=2))["classes"][0]
         self.assertEqual(short["methods"][0]["snippet"], "void f() {\n    a();\n    // ... (3 more lines)")
+
+
+class ChainedCallTest(unittest.TestCase):
+    @staticmethod
+    def chained(body: str) -> List[Tuple[Optional[str], str, List[str]]]:
+        """(receiver, method, methods it is called on the result of) for every call on a call result."""
+        code = "{ " + body + " }"
+        return [
+            (call["receiver"], call["method"], [step["method"] for step in call["via"]])
+            for call in find_calls(code, code, 0, LineIndex(code))
+            if "via" in call
+        ]
+
+    def test_chain_from_a_variable_or_this(self) -> None:
+        self.assertEqual(
+            self.chained("svc.load(id)\n    .toDto().name();"),
+            [("svc", "toDto", ["load"]), ("svc", "name", ["load", "toDto"])],
+        )
+        self.assertEqual(self.chained("this.repo.find().get();"), [("repo", "get", ["find"])])
+        self.assertEqual(self.chained("this.load().go();"), [("this", "go", ["load"])])
+        self.assertEqual(self.chained("super.load().go();"), [("super", "go", ["load"])])
+
+    def test_chain_from_a_bare_call(self) -> None:
+        self.assertEqual(self.chained("load(1).run();"), [(None, "run", ["load"])])
+        self.assertEqual(self.chained("f(x -> load(x).run());"), [(None, "run", ["load"])])
+        self.assertEqual(self.chained("a = b ? c().d() : e().f();"), [(None, "d", ["c"]), (None, "f", ["e"])])
+
+    def test_call_on_a_new_object_reads_like_a_static_call(self) -> None:
+        code = "{ new Cart<>(items).total(); new com.acme.Cart().total(); }"
+        calls = [
+            (call["receiver"], call["method"], "via" in call) for call in find_calls(code, code, 0, LineIndex(code))
+        ]
+        self.assertEqual(calls, [("Cart", "total", False), ("Cart", "total", False)])
+
+    def test_unknown_starts_are_skipped(self) -> None:
+        # A cast, a parenthesised expression, an array element, a qualified name and explicit type arguments.
+        for body in ["((Foo) o).q();", "return (a).b();", "a[0].b().c();", "x.y.z().w();", "Foo.<T>of().x();"]:
+            with self.subTest(body=body):
+                self.assertEqual(self.chained(body), [])
 
 
 class HelperTest(unittest.TestCase):

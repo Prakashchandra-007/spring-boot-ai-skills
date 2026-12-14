@@ -78,10 +78,8 @@ class CallGraphBuilder:
         self._values = values
         # Ids of inherited Spring Data methods (save, findById, ...) that exist only as calls.
         self.builtin_repository_methods: Dict[str, Dict[str, Any]] = {}
-        self._effective_annotations = {
-            method.id: method.effective_annotations
-            for project_class in index.classes.values()
-            for method in project_class.methods
+        self._methods_by_id = {
+            method.id: method for project_class in index.classes.values() for method in project_class.methods
         }
 
     def build(self) -> None:
@@ -95,6 +93,13 @@ class CallGraphBuilder:
         external: List[Dict[str, Any]] = []
         already_linked: Set[str] = set()
         for call in caller.method.record["calls"]:
+            if "via" in call:
+                # The result of another call: only followed into project classes, never shown as an
+                # outside-system call (webClient.get().uri(...) is one HTTP call, not three).
+                chain_class = self._chain_result_class(call, caller)
+                if chain_class:
+                    edges.extend(self._edges_to_project_method(call, chain_class, caller, already_linked))
+                continue
             target_class, receiver_type = self._receiver_class(call, caller)
             if target_class:
                 edges.extend(self._edges_to_project_method(call, target_class, caller, already_linked))
@@ -119,26 +124,46 @@ class CallGraphBuilder:
             return self._index.resolve(receiver_type, caller.project_class), receiver_type
         return None, receiver_type
 
+    def _chain_result_class(self, call: RawCall, caller: _Caller) -> Optional[str]:
+        """Project class returned by the calls in ``call["via"]``, followed from the receiver; None if unknown."""
+        current_class, _ = self._receiver_class(call, caller)
+        for position, step in enumerate(call["via"]):
+            method_id = self._index.find_method(current_class, step["method"], step["arg_count"])
+            if method_id is None and position == 0 and call["receiver"] is None:
+                # A chain that starts with a bare call in a nested class may call a method of the outer class.
+                outer_class = caller.project_class.outer_class_fqcn
+                method_id = self._index.find_method(outer_class, step["method"], step["arg_count"])
+            method = self._methods_by_id.get(method_id) if method_id else None
+            if method is None:
+                return None
+            current_class = self._index.resolve(method.record["return_type"], self._index.get(method.owner))
+        return current_class
+
+    def _effective_annotations(self, method_id: str) -> Set[str]:
+        method = self._methods_by_id.get(method_id)
+        return method.effective_annotations if method else set()
+
     def _edges_to_project_method(
         self, call: RawCall, target_class: str, caller: _Caller, already_linked: Set[str]
     ) -> List[Dict[str, Any]]:
         receiver = call["receiver"]
-        has_named_receiver = receiver not in (None, "this", "super")
+        on_call_result = "via" in call  # the object is whatever the earlier calls returned
+        is_bare_call = receiver is None and not on_call_result
+        on_own_object = receiver in (None, "this") and not on_call_result
+        receiver_field = None if on_call_result or receiver in (None, "this", "super") else receiver
         target = self._index.find_method(target_class, call["method"], call["arg_count"])
-        if target is None and receiver is None and caller.project_class.outer_class_fqcn:
+        if target is None and is_bare_call and caller.project_class.outer_class_fqcn:
             target = self._index.find_method(caller.project_class.outer_class_fqcn, call["method"], call["arg_count"])
-        if target is None and self._index[target_class].layer == "repository" and has_named_receiver:
+        if target is None and self._index[target_class].layer == "repository" and (receiver_field or on_call_result):
             target = self._builtin_repository_method(target_class, call["method"])
         if target is None:
             return []
-        targets = self._route_to_implementations(
-            target, target_class, call, caller, receiver if has_named_receiver else None
-        )
+        targets = self._route_to_implementations(target, target_class, call, caller, receiver_field)
         # Methods of the class and of its superclasses run on the same object, so calling them bypasses the proxy.
-        own_object = self._index.superclass_chain(caller.project_class.fqcn) if receiver in (None, "this") else []
+        own_object = self._index.superclass_chain(caller.project_class.fqcn) if on_own_object else []
         edges = []
         for target_id, flags in targets:
-            if target_id == caller.method.id and receiver is not None:
+            if target_id == caller.method.id and not is_bare_call:
                 continue  # obj.sameMethod() on another instance is not followed as recursion
             if target_id in already_linked:
                 continue
@@ -146,7 +171,7 @@ class CallGraphBuilder:
             edge: Dict[str, Any] = {"to": target_id, "line": call["line"]}
             edge.update(flags)
             if target_id.split("#")[0] in own_object:
-                bypassed = sorted(self._effective_annotations.get(target_id, set()) & PROXY_ANNOTATIONS)
+                bypassed = sorted(self._effective_annotations(target_id) & PROXY_ANNOTATIONS)
                 if bypassed:
                     edge["selfCall"] = bypassed  # same-class call: @Transactional & co. do not apply
             edges.append(edge)
