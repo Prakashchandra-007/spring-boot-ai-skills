@@ -161,9 +161,18 @@ class SpringWiringTest(unittest.TestCase):
         self.assertEqual(values.resolve("B", None), "b")  # interface fields are constants too
         self.assertIsNone(values.resolve("topic", uses))  # an instance field in another class is not
         self.assertEqual(values.resolve('"${missing}"', uses), "${missing}")
+        self.assertEqual(values.resolve('"${missing:${queue}}"', uses), "audit")  # nested default
+        self.assertEqual(values.resolve('"${missing:${other:x}}-${queue"', uses), "x-${queue")
         self.assertIsNone(values.resolve("Unknown.X", uses))
         self.assertIsNone(values.resolve("a + b", uses))
         self.assertIsNone(values.resolve(None, uses))
+
+    def test_placeholders_inside_property_values(self) -> None:
+        properties = {"env": "prod", "prod.url": "http://${host}:8080", "host": "shop", "loop": "${loop}"}
+        values = ValueResolver(index_of("package p; class A {}"), properties)
+        self.assertEqual(values.resolve('"${${env}.url}"', None), "http://shop:8080")
+        self.assertEqual(values.resolve('"${missing:http://h:1}"', None), "http://h:1")  # only the first : splits
+        self.assertEqual(values.resolve('"${loop}"', None), "${loop}")  # a cycle stops instead of recursing forever
 
 
 class CallGraphTest(unittest.TestCase):
