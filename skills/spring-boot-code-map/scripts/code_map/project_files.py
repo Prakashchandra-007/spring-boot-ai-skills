@@ -23,6 +23,10 @@ SKIPPED_FOLDERS = {
     "generated-sources",
     "dist",
 }
+# Inside a Java source folder (src/main/java/...) a folder is a package, and packages such as com.acme.build or
+# com.acme.out are ordinary code. There, only generated code is skipped.
+SKIPPED_PACKAGE_FOLDERS = {"generated", "generated-sources"}
+JAVA_SOURCE_FOLDER = re.compile(r"(^|/)src/[^/]+/java(/|$)")
 NON_CODE_JAVA_FILES = {"package-info.java", "module-info.java"}
 BUILD_FILES = ("pom.xml", "build.gradle", "build.gradle.kts")
 PROPERTIES_FILE = re.compile(r"(application|bootstrap).*\.(properties|ya?ml)$")
@@ -33,8 +37,9 @@ def find_java_files(root: str, include_tests: bool) -> List[str]:
     """Absolute paths of all .java files under ``root``, sorted, skipping build output and hidden folders."""
     found: List[str] = []
     for folder, subfolders, files in os.walk(root):
-        subfolders[:] = [name for name in subfolders if name not in SKIPPED_FOLDERS and not name.startswith(".")]
         relative_folder = os.path.relpath(folder, root).replace(os.sep, "/")
+        skipped = SKIPPED_PACKAGE_FOLDERS if JAVA_SOURCE_FOLDER.search(relative_folder) else SKIPPED_FOLDERS
+        subfolders[:] = [name for name in subfolders if name not in skipped and not name.startswith(".")]
         if not include_tests and _is_test_folder(relative_folder):
             continue
         found.extend(

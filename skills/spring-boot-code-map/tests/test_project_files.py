@@ -55,6 +55,24 @@ class FindJavaFilesTest(TemporaryFolderTest):
         with_tests = find_java_files(str(self.root), True)
         self.assertEqual(len(with_tests), 4)
 
+    def test_packages_named_like_build_folders_are_scanned(self) -> None:
+        write_project(
+            self.root,
+            {
+                "src/main/java/com/acme/build/BuildService.java": "class BuildService {}",
+                "src/main/java/com/acme/out/Outbox.java": "class Outbox {}",
+                "src/main/java/com/acme/generated/Gen.java": "class Gen {}",
+                "build/classes/java/main/Copied.java": "class Copied {}",
+                "svc/target/src/main/java/Stale.java": "class Stale {}",
+            },
+        )
+        found = [
+            os.path.relpath(path, self.root).replace(os.sep, "/") for path in find_java_files(str(self.root), False)
+        ]
+        self.assertEqual(
+            found, ["src/main/java/com/acme/build/BuildService.java", "src/main/java/com/acme/out/Outbox.java"]
+        )
+
     def test_is_excluded_matches_path_parts(self) -> None:
         self.assertTrue(is_excluded("legacy-batch/src/A.java", ["legacy-batch"]))
         self.assertFalse(is_excluded("src/A.java", ["legacy"]))
