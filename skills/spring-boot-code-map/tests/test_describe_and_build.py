@@ -194,15 +194,17 @@ class PageTest(unittest.TestCase):
         self.assertEqual(viewer_descriptions(self.data, ["not", "a", "map"]), ({}, 0))
         flows = [
             {"title": "No id", "steps": [{"m": "p.OrderService#place(Order)", "text": "Place it."}]},
+            {"id": 7, "steps": [{"m": "p.OrderService#place(Order)"}, {"m": ["not", "an", "id"]}]},
             {"id": "steps-as-text", "steps": ["p.OrderService#place(Order)"]},
             {"id": "no-steps"},
             "not a flow",
         ]
         shown_flows, broken = viewer_flows(self.data, flows)
         self.assertEqual(
-            [(flow["id"], flow["title"], flow["outdated"]) for flow in shown_flows], [("flow-1", "No id", False)]
+            [(flow["id"], flow["title"], flow["outdated"], flow["steps"][0]["text"]) for flow in shown_flows],
+            [("flow-1", "No id", False, "Place it."), ("7", "7", True, "")],
         )
-        self.assertEqual(broken, ["steps-as-text", "no-steps", "flow 4 (not a flow)"])
+        self.assertEqual(broken, ["7", "steps-as-text", "no-steps", "flow 5 (not a flow)"])
         self.assertEqual(viewer_flows(self.data, {"id": "a map"}), ([], ["flows.json (not a list of flows)"]))
 
     def test_render_escapes_closing_tags(self) -> None:

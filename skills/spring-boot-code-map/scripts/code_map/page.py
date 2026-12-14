@@ -30,8 +30,8 @@ def viewer_flows(data: ScanData, flows: Any) -> Tuple[List[Dict[str, Any]], List
     """Flows without the steps whose function was removed, and the titles of the flows that lost steps.
 
     ``flows`` is the content of flows.json, which is written by hand: anything that is not a flow with a
-    list of ``{"m": function id}`` steps is left out (and counted as broken), and a flow without an id
-    gets one, so the page can still start it.
+    list of ``{"m": function id}`` steps is left out (and counted as broken). Ids, titles and step texts are
+    made strings, and a flow without an id gets one, so the page can always start and show it.
     """
     if not isinstance(flows, list):
         return [], (["flows.json (not a list of flows)"] if flows else [])
@@ -41,15 +41,21 @@ def viewer_flows(data: ScanData, flows: Any) -> Tuple[List[Dict[str, Any]], List
         if not isinstance(flow, dict):
             broken.append(f"flow {number} (not a flow)")
             continue
+        flow_id = str(flow.get("id") or f"flow-{number}")
+        title = str(flow.get("title") or flow_id)
         all_steps = flow.get("steps")
         if not isinstance(all_steps, list):
             all_steps = []
-        steps = [step for step in all_steps if isinstance(step, dict) and step.get("m") in data["methods"]]
+        steps = [
+            {**step, "text": str(step.get("text") or "")}
+            for step in all_steps
+            if isinstance(step, dict) and isinstance(step.get("m"), str) and step["m"] in data["methods"]
+        ]
         lost_steps = len(steps) < len(all_steps) or not all_steps
         if lost_steps:
-            broken.append(str(flow.get("title") or flow.get("id") or f"flow {number}"))
+            broken.append(title)
         if steps:
-            shown.append({"id": f"flow-{number}", **flow, "steps": steps, "outdated": lost_steps})
+            shown.append({**flow, "id": flow_id, "title": title, "steps": steps, "outdated": lost_steps})
     return shown, broken
 
 
