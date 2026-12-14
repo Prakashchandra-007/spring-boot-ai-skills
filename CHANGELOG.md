@@ -59,6 +59,8 @@
 - Nested placeholders such as `${a:${b:x}}` were cut at the first `}`, and properties whose value is itself a
   placeholder were shown unresolved.
 - The map page ignored cron's seconds field, so `*/10 0 2 * * *` read "every day at 02:00".
+- `@Scheduled(cron = "${app.cron}")` showed the placeholder instead of its value, and
+  `@Scheduled(fixedRate = 5, timeUnit = TimeUnit.SECONDS)` was read as 5 milliseconds.
 
 ### Added
 - Calls made on the result of another call (`orders.load(id).total()`) are recorded and followed while each

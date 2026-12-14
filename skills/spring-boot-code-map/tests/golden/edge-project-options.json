@@ -1617,7 +1617,7 @@
      "params": [],
      "ret": "void",
      "trigger": {
-      "detail": "cron = ${app.cleanup.cron}",
+      "detail": "cron = 0 0 3 * * *",
       "kind": "scheduled"
      }
     },

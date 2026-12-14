@@ -2156,7 +2156,7 @@
      "ret": "void",
      "snippet": "@Scheduled(cron = \"${app.cleanup.cron}\")\npublic void purgeOld() {\n    repo.deleteAll();\n}",
      "trigger": {
-      "detail": "cron = ${app.cleanup.cron}",
+      "detail": "cron = 0 0 3 * * *",
       "kind": "scheduled"
      }
     },
@@ -5949,7 +5949,7 @@
      "ret": "void",
      "snippet": "@Scheduled(cron = \"${app.cleanup.cron}\")\npublic void purgeOld() {\n    repo.deleteAll();\n}",
      "trigger": {
-      "detail": "cron = ${app.cleanup.cron}",
+      "detail": "cron = 0 0 3 * * *",
       "kind": "scheduled"
      }
     },

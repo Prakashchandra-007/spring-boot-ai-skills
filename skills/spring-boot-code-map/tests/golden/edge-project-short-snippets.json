@@ -2156,7 +2156,7 @@
      "ret": "void",
      "snippet": "@Scheduled(cron = \"${app.cleanup.cron}\")\npublic void purgeOld() {\n    repo.deleteAll();\n    // ... (1 more lines)",
      "trigger": {
-      "detail": "cron = ${app.cleanup.cron}",
+      "detail": "cron = 0 0 3 * * *",
       "kind": "scheduled"
      }
     },

@@ -177,7 +177,9 @@ test("schedules are described in words, counting cron's seconds field", async ()
     "cron = 0 15 * * * MON",
     "cron = 30 15 * * * *",
     "fixedRate = 60000",
-    "fixedDelay = 5000"
+    "fixedDelay = 5000",
+    "fixedRateString = 120000",
+    "fixedRate = 5000, timeUnit = TimeUnit.SECONDS"
   ]);
   assert.deepEqual(described, [
     "every day at 02:00",
@@ -190,7 +192,9 @@ test("schedules are described in words, counting cron's seconds field", async ()
     "cron 0 15 * * * MON",
     "cron 30 15 * * * *",
     "every 1 minute(s)",
-    "every 5 second(s) after the previous run finishes"
+    "every 5 second(s) after the previous run finishes",
+    "every 2 minute(s)",
+    "fixedRate = 5000, timeUnit = TimeUnit.SECONDS"
   ]);
   assert.deepEqual(errors, []);
   await page.close();

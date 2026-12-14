@@ -306,6 +306,32 @@ class EntryPointTest(unittest.TestCase):
             methods["p.Listener#onPlaced(OrderPlaced)"]["trigger"], {"kind": "event", "detail": "OrderPlaced"}
         )
 
+    def test_schedule_values_are_resolved(self) -> None:
+        index = index_of(
+            """package p;
+            class Jobs {
+                static final String NIGHTLY = "0 0 2 * * *";
+                @Scheduled(cron = "${jobs.cleanup:0 0 3 * * *}") void cleanup() {}
+                @Scheduled(cron = NIGHTLY) void nightly() {}
+                @Scheduled(fixedRateString = "${jobs.rate}") void poll() {}
+                @Scheduled(fixedRate = 5, timeUnit = TimeUnit.SECONDS) void tick() {}
+                @Scheduled(initialDelay = 5) void other() {}
+            }"""
+        )
+        reader = EntryPointReader(ValueResolver(index, {"jobs.rate": "60000"}))
+        jobs = index["p.Jobs"]
+        details = [reader.trigger(jobs, method)["detail"] for method in jobs.methods]  # type: ignore[index]
+        self.assertEqual(
+            details,
+            [
+                "cron = 0 0 3 * * *",
+                "cron = 0 0 2 * * *",
+                "fixedRateString = 60000",
+                "fixedRate = 5, timeUnit = TimeUnit.SECONDS",
+                "initialDelay = 5",
+            ],
+        )
+
     def test_endpoint_with_several_paths_lists_them_all(self) -> None:
         index = index_of(
             """package p;

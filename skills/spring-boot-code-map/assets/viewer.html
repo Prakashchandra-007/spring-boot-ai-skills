@@ -1077,7 +1077,7 @@ function descriptionHtml(id) {
 // "cron = 0 0 2 * * *" -> "every day at 02:00"; "fixedRate = 60000" -> "every 1 minute(s)".
 function scheduleText(trigger) {
   if (!trigger) return "";
-  const fixed = trigger.detail.match(/^(fixedRate|fixedDelay)\s*=\s*(\d+)/);
+  const fixed = trigger.detail.match(/^(fixedRate|fixedDelay)(?:String)?\s*=\s*(\d+)$/);
   if (fixed) {
     const seconds = Number(fixed[2]) / 1000;
     const every = seconds % 3600 === 0 ? seconds / 3600 + " hour(s)"

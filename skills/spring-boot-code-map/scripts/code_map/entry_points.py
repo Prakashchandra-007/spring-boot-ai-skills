@@ -88,7 +88,7 @@ class EntryPointReader:
         """How a method is started other than by HTTP: schedule, message listener, event listener, startup."""
         for name, args in method.annotations:
             if name == "Scheduled":
-                return {"kind": "scheduled", "detail": _schedule_detail(args)}
+                return {"kind": "scheduled", "detail": self._schedule_detail(project_class, args)}
             if name not in TRIGGER_KINDS:
                 continue
             if name in EVENT_LISTENER_ANNOTATIONS:
@@ -100,6 +100,16 @@ class EntryPointReader:
             ]
             return {"kind": TRIGGER_KINDS[name], "detail": ", ".join(destinations) or (args or "")}
         return None
+
+    def _schedule_detail(self, project_class: ProjectClass, args: str) -> str:
+        """``cron = 0 0 3 * * *`` for ``@Scheduled(cron = "${app.cron}")``, with constants and ``${...}`` resolved."""
+        for attribute in SCHEDULE_ATTRIBUTES:
+            expressions = argument_expressions(args, (attribute,))
+            if expressions:
+                value = self._values.resolve(expressions[0], project_class) or named_argument(args, attribute)
+                time_unit = named_argument(args, "timeUnit")  # fixedRate & co. count milliseconds unless set
+                return f"{attribute} = {value}" + (f", timeUnit = {time_unit}" if time_unit else "")
+        return args
 
     def _describe_destination(self, expression: str, project_class: ProjectClass) -> str:
         """``orders.v1`` for a literal; ``orders.v1 (Topics.ORDERS)`` when it came from a constant or property."""
@@ -113,14 +123,6 @@ class EntryPointReader:
 def _join_paths(base_path: str, path: str) -> str:
     """``/api/`` + ``orders`` -> ``/api/orders``; empty parts are skipped, the result always starts with ``/``."""
     return "/" + "/".join(part.strip("/") for part in (base_path, path) if part and part.strip("/"))
-
-
-def _schedule_detail(args: str) -> str:
-    for attribute in SCHEDULE_ATTRIBUTES:
-        value = named_argument(args, attribute)
-        if value:
-            return f"{attribute} = {value}"
-    return args
 
 
 def feign_target(project_class: ProjectClass) -> Optional[str]:
