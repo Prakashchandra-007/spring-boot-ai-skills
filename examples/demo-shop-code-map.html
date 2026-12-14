@@ -919,11 +919,12 @@ const encode = encodeURIComponent;
 const plural = (count, word) => count + " " + word + (count === 1 ? "" : "s");
 const byId = id => document.getElementById(id);
 
-// "placeOrderNow" -> "place order now"
+// "placeOrderNow" -> "place order now"; "_init" -> "init"
 const identifierWords = name => name
   .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
   .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-  .replace(/_/g, " ")
+  .replace(/_+/g, " ")
+  .trim()
   .toLowerCase();
 
 // The same function or class can be drawn in several columns at once, so each card gets a DOM key made
@@ -1112,12 +1113,15 @@ function triggerText(trigger) {
   return trigger.kind === "scheduled" ? scheduleText(trigger) : trigger.detail;
 }
 
-// Getters, setters, equals/hashCode/toString and short constructors: folded away in the class view.
+// Getters, setters, equals/hashCode/toString and short constructors: folded away in the class view and
+// left out of search. A short getX() that is an API, a job or calls other code (getOrder(id) loading an
+// order) does real work, so it is not trivial.
 function isTrivial(method) {
   if (!method) return true;
   if (method.builtin) return false;
   const lines = (method.endLine || method.line) - method.line;
-  return (/^(get|set|is|has)[A-Z]/.test(method.name) && lines <= 3) ||
+  const doesWork = method.endpoint || method.trigger || (method.calls || []).length || (method.ext || []).length;
+  return (/^(get|set|is|has)[A-Z]/.test(method.name) && lines <= 3 && !doesWork) ||
     ["equals", "hashCode", "toString"].includes(method.name) ||
     (method.name === "<init>" && lines <= 6);
 }
@@ -1399,8 +1403,9 @@ function highlight(key) {
 
 /* ======================= view: whole system ======================= */
 
+// Everything the "What changed" page lists.
 function changeCount() {
-  return ["added", "changed", "removed", "addedClasses"].reduce((total, key) => total + (CHANGES[key] || []).length, 0);
+  return ["addedClasses", "added", "changed", "removedClasses", "removed"].reduce((total, key) => total + (CHANGES[key] || []).length, 0);
 }
 
 // The side panel of the home view; also shown next to the text pages.
@@ -1422,7 +1427,7 @@ function homePanel() {
     <div class="explain">Each box is a <b>module</b> (an area of the business). Arrows mean “uses”. Hover a module to see what it depends on, click to open it. Inside you can click down to classes, then to single functions, and follow every call. Orange <b>changed</b> labels show what changed since the previous scan.</div>
     <h4>At a glance</h4><ul class="links"><li>${DATA.modules.length} modules · ${Object.keys(CLASSES).length} classes · ${META.methods} functions</li><li>${META.endpoints} API endpoints · ${triggers} jobs/listeners</li>${layerCounts}</ul>
     <h4>Start here</h4><ul class="links"><li><a data-href="#/endpoints">See every API and background job →</a></li>${flowLinks}
-    ${changes ? `<li><a data-href="#/changes">${changes} changes since the previous scan →</a></li>` : ""}</ul>
+    ${changes ? `<li><a data-href="#/changes">${plural(changes, "change")} since the previous scan →</a></li>` : ""}</ul>
     <h4>Colour key</h4><div class="legend">${legend}</div>
     <h4>Scan</h4><div class="tech">Scanned ${escapeHtml(META.scannedAt)} · ${META.javaFiles} Java files<br>${escapeHtml(META.root)}</div>`;
 }
@@ -1541,23 +1546,31 @@ function renderModule(moduleId, selectedClassId) {
     (classUses[cls.id] || []).forEach(id => { if (!ownIds.has(id)) callsOutside.add(id); });
     (classUsedBy[cls.id] || []).forEach(id => { if (!ownIds.has(id)) calledFromOutside.add(id); });
   });
-  const ghostCards = ids => {
-    const all = [...ids];
-    const more = all.length > GHOSTS_PER_SIDE
-      ? `<div class="more">+ ${all.length - GHOSTS_PER_SIDE} more (see side panel of each class)</div>` : "";
-    return all.slice(0, GHOSTS_PER_SIDE).map(id => classCard(id, "m", {ghost: true})).join("") + more;
+  // A class of another module can both call this module and be called by it, so it may be drawn on both
+  // sides; each side has its own node key ("in" on the left, "out" on the right) and its own arrows.
+  const leftGhosts = [...calledFromOutside].slice(0, GHOSTS_PER_SIDE);
+  const rightGhosts = new Set([...callsOutside].slice(0, GHOSTS_PER_SIDE));
+  const ghostCards = (ids, side) => {
+    const more = ids.size > GHOSTS_PER_SIDE
+      ? `<div class="more">+ ${ids.size - GHOSTS_PER_SIDE} more (see side panel of each class)</div>` : "";
+    return [...ids].slice(0, GHOSTS_PER_SIDE).map(id => classCard(id, side, {ghost: true})).join("") + more;
   };
 
-  const shown = new Set([...ownIds, ...[...calledFromOutside].slice(0, GHOSTS_PER_SIDE), ...[...callsOutside].slice(0, GHOSTS_PER_SIDE)]);
   const edges = [];
-  for (const from of shown) {
+  for (const from of ownIds) {
     for (const to of classUses[from] || []) {
-      if (shown.has(to) && (ownIds.has(from) || ownIds.has(to))) edges.push({a: nodeKey(from, "m"), b: nodeKey(to, "m")});
+      if (ownIds.has(to)) edges.push({a: nodeKey(from, "m"), b: nodeKey(to, "m")});
+      else if (rightGhosts.has(to)) edges.push({a: nodeKey(from, "m"), b: nodeKey(to, "out")});
     }
   }
-  const canvas = column("Called from other modules", "", ghostCards(calledFromOutside)) +
+  for (const from of leftGhosts) {
+    for (const to of classUses[from] || []) {
+      if (ownIds.has(to)) edges.push({a: nodeKey(from, "in"), b: nodeKey(to, "m")});
+    }
+  }
+  const canvas = column("Called from other modules", "", ghostCards(calledFromOutside, "in")) +
     COLUMNS.map(col => column(col.title, col.hint, cardsByColumn[col.id].join(""))).join("") +
-    column("Uses from other modules", "", ghostCards(callsOutside));
+    column("Uses from other modules", "", ghostCards(callsOutside, "out"));
   state.selectedNode = selectedClassId ? nodeKey(selectedClassId, "m") : null;
   showPage({
     canvas,
@@ -1725,8 +1738,9 @@ function renderClass(classId, methodId) {
 
   const outsideCards = outsideCalls.map((call, i) => `<div class="card" style="--c:#db2777" data-node="${nodeKey(methodId + "#x" + i, "c")}"><div class="lbl">Outside system</div><div class="t">${escapeHtml(OUTSIDE_CALL_LABELS[call.kind] || "Outside call")}</div><div class="d">${escapeHtml(call.target || "")}</div><div class="meta">${escapeHtml(call.type + "." + call.call)} · line ${call.line}</div></div>`).join("");
   const classMethodCard = id => methodCard(id, "b", {selected: id === methodId});
+  // Opened when it holds the selected function, so the selected card and its arrows are visible.
   const trivialFold = trivialMethods.length
-    ? `<details class="trivial"><summary>+ ${trivialMethods.length} simple getters/setters/constructors</summary>${trivialMethods.map(classMethodCard).join("")}</details>` : "";
+    ? `<details class="trivial"${trivialMethods.includes(methodId) ? " open" : ""}><summary>+ ${trivialMethods.length} simple getters/setters/constructors</summary>${trivialMethods.map(classMethodCard).join("")}</details>` : "";
   const callersHint = callerIds.length || advisedBy.length ? ""
     : method.endpoint ? "Called through its API URL" : method.trigger ? "Started automatically" : "No callers found";
   const callerCards = callerIds.map(id => methodCard(id, "a", {showClass: true, call: callBetween(METHODS[id], methodId)})).join("") +
@@ -2106,10 +2120,13 @@ Object.values(METHODS).forEach(method => {
   });
 });
 
-// Every word must match; names starting with the first word rank highest.
+// Every word must match. A name that is exactly the words typed ("order service" -> OrderService) ranks
+// highest, then names starting with the first word, then names containing it.
 function search(query) {
   const terms = query.split(/\s+/);
-  const score = entry => (entry.name.startsWith(terms[0]) ? 10 : entry.name.includes(terms[0]) ? 5 : 0) + entry.weight;
+  const typedName = terms.join("");
+  const nameScore = name => name === typedName ? 20 : name.startsWith(terms[0]) ? 10 : name.includes(terms[0]) ? 5 : 0;
+  const score = entry => nameScore(entry.name) + entry.weight;
   return SEARCH_INDEX
     .filter(entry => terms.every(term => entry.key.includes(term)))
     .map(entry => ({entry, score: score(entry)}))

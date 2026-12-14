@@ -61,6 +61,25 @@
 - The map page ignored cron's seconds field, so `*/10 0 2 * * *` read "every day at 02:00".
 - `@Scheduled(cron = "${app.cron}")` showed the placeholder instead of its value, and
   `@Scheduled(fixedRate = 5, timeUnit = TimeUnit.SECONDS)` was read as 5 milliseconds.
+- `if (record instanceof Order order)` was read as the declaration of a nested type named `instanceof`, which
+  then showed on the map as a class. (Parser version 9: the cache is rebuilt once.)
+- `execution(* com.acme..*(..))`, with `..` right before the method name, matched nothing. It now matches
+  every method in `com.acme` and below, as AspectJ does (checked against AspectJ's own matcher).
+- `super.save()` to a `@Transactional` method, and calls to an inherited method wrapped by an aspect, were not
+  flagged as bypassing Spring's proxy, while a call on another field of the same class was flagged as one.
+- `--beans` ignored nested bean classes, which Actuator writes as `Outer$Inner`.
+- Javadoc `{@code List<Order>}` lost its `<Order>`, and HTML entities such as `&lt;` stayed encoded.
+- Two files declaring a class with the same full name (for example two services both with
+  `com.acme.config.WebConfig`) silently kept only one. The scan now warns and points to `--exclude`.
+- A hand-edited `descriptions.json` (`"id": "text"`) or `flows.json` with a missing id, title or step text, or
+  steps written as plain ids, stopped `build.py` or `describe.py` with an error, or gave a flow that could not
+  be started.
+- Map page: a function whose name starts with `_` blanked the view; a short getter that is an API or calls
+  other code (`GET /orders/{id}` as `getOrder`) was folded away with plain getters and missing from search;
+  opening a folded getter selected a hidden card; in a module view, a class of another module that both calls
+  and is called by the module had all its arrows drawn to one copy; removed classes were not counted in
+  "changes since the previous scan" (which also said "1 changes"); and searching "order service" could list
+  OrderController above OrderService.
 
 ### Added
 - Calls made on the result of another call (`orders.load(id).total()`) are recorded and followed while each
@@ -68,8 +87,10 @@
   `example.createCriteria().andXxx(...)` in MyBatis services.
 - Unit tests, golden-output tests on the demo shop and a fixture project of parser edge cases, and a CI
   workflow running them on Python 3.8 and 3.13 with ruff and mypy.
-- A browser test of the map page (Playwright, run in CI): every view of two built maps, plus selection,
-  trace expansion, filtering, search, guided flows and the glossary.
+- A browser test of the map page (Playwright, run in CI): every view of three built maps, a check that every
+  arrow joins two visible cards, and the main interactions driven by clicks and keys: search, the API filter,
+  module, class and function navigation with breadcrumbs, callers and callees, the APIs page, trace
+  expansion, guided flows, the What changed page and the glossary.
 - `CONTRIBUTING.md` and this changelog.
 
 ## 2026-12-07
