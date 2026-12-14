@@ -525,7 +525,7 @@
      "createdBy": [],
      "doc": "",
      "extends": null,
-     "feign": "${warehouse.url}",
+     "feign": "http://warehouse.internal/api",
      "fields": [],
      "file": "src/main/java/com/acme/shop/inventory/WarehouseClient.java",
      "group": ".",
@@ -1793,7 +1793,7 @@
      ".": "package"
     },
     "namespace": "javax",
-    "parser": 8,
+    "parser": 9,
     "project": "demo-shop",
     "properties": 3,
     "reparsed": 49,
@@ -2685,7 +2685,7 @@
        "call": "GET /stock",
        "kind": "http",
        "line": 4,
-       "target": "${warehouse.url}",
+       "target": "http://warehouse.internal/api",
        "type": "Feign"
       }
      ],

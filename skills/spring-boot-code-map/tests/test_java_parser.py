@@ -109,6 +109,25 @@ class TypeDeclarationTest(unittest.TestCase):
         )["classes"]
         self.assertEqual([c["name"] for c in classes], ["A"])
 
+    def test_a_variable_named_record_is_not_a_declaration(self) -> None:
+        classes = parse_java_file(
+            java("""
+            class A {
+                void handle(Object record) {
+                    if (record instanceof Order order) { process(order); }
+                }
+                record Pair<L, R>(L left, R right) {}
+                record Point (int x, int y) {}
+            }
+        """),
+            "A.java",
+            ParseOptions(),
+        )["classes"]
+        self.assertEqual(
+            [(c["name"], c["kind"]) for c in classes], [("A", "class"), ("A.Pair", "record"), ("A.Point", "record")]
+        )
+        self.assertEqual([call["method"] for call in classes[0]["methods"][0]["calls"]], ["process"])
+
     def test_annotation_arrays_before_the_class_keep_all_annotations(self) -> None:
         record = parse_class('@RestController @RequestMapping({"/v1", "/v2"}) class A { }')
         self.assertEqual(record["annotations"], [["RestController", ""], ["RequestMapping", '{"/v1", "/v2"}']])

@@ -249,6 +249,7 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 - A call on the result of another call (`orders.load(id).total()`) is followed only while each call returns a project class: chains through `Optional`, collections, streams, other library types or inherited Spring Data methods (`repo.findById(id).orElseThrow()`) stop there.
 - `@RequestMapping(method = {GET, POST})` shows only the first verb. (Several paths, as in `@GetMapping({"/a", "/b"})`, are all shown.)
 - It is a fast text-based parser, not a compiler. It does not link reflection and `getBean(...)`, strategy maps or factories chosen at runtime, lambdas stored in variables, topic names built at runtime, pointcuts that use only `args` / `this` / `target`, or profile and `@ConditionalOn...` choices (unless you pass Actuator beans with `--beans`). When it can't decide between implementations, it shows all of them and says so instead of guessing.
+- Each class appears once per full name. If two files declare the same class (for example copies of one service kept side by side), the scan warns and shows only one of them; use `--exclude` to choose.
 - Code shown in the page is capped at 80 lines per function (change it with `--snippet-lines`, or leave code out with `--no-snippets`).
 
 ## FAQ

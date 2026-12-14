@@ -13,9 +13,9 @@ from support import index_of, project_model
 from code_map import aspects
 from code_map.aspects import PointcutMatcher, glob_pattern, split_operators, type_pattern
 from code_map.cross_links import link_feign_clients, normalise_path
-from code_map.entry_points import EntryPointReader, feign_target
+from code_map.entry_points import EntryPointReader, feign_service_name, feign_target
 from code_map.scanner import build_output
-from code_map.spring_wiring import BeanRegistry, ValueResolver, default_bean_name
+from code_map.spring_wiring import BeanRegistry, ValueResolver, bean_type_fqcn, default_bean_name
 
 ORDERS = {
     "src/main/resources/application.yml": "app:\n  topic: orders.v1\n",
@@ -144,6 +144,11 @@ class SpringWiringTest(unittest.TestCase):
                 )
             registry.load_actuator_beans(os.path.join(tmp, "missing.json"))  # warns, does not raise
 
+    def test_actuator_bean_types_of_nested_classes(self) -> None:
+        self.assertEqual(bean_type_fqcn("p.Config$SystemClock"), "p.Config.SystemClock")
+        self.assertEqual(bean_type_fqcn("p.Config$SystemClock$$SpringCGLIB$$0"), "p.Config.SystemClock")
+        self.assertEqual(bean_type_fqcn(None), "")
+
     def test_value_resolver(self) -> None:
         index = index_of(
             'package p; public class Topics { public static final String A = "a-${env:dev}"; }',
@@ -210,6 +215,33 @@ class CallGraphTest(unittest.TestCase):
         with project_model(files) as model:
             methods = build_output(model).methods
         self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", {"selfCall": ["Transactional"]})])
+        self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
+
+    def test_super_and_inherited_calls_skip_the_proxy_and_aspects(self) -> None:
+        files = {
+            "src/main/java/p/Base.java": """
+                package p;
+                @Component public class Base { @Transactional public void save() { } }
+            """,
+            "src/main/java/p/Child.java": """
+                package p;
+                @Service public class Child extends Base {
+                    private Child other;
+                    public void run() { save(); }
+                    public void viaSuper() { super.save(); }
+                    public void viaOther() { other.save(); }
+                }
+            """,
+            "src/main/java/p/Audit.java": """
+                package p;
+                @Aspect @Component public class Audit { @Before("execution(* p.Base.save(..))") public void audit() { } }
+            """,
+        }
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        skipped = {"selfCall": ["Transactional", "aspect"]}
+        self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", skipped)])
+        self.assertEqual(calls_of(methods, "p.Child#viaSuper()"), [("p.Base#save()", skipped)])
         self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
 
     def test_calls_on_call_results_follow_return_types(self) -> None:
@@ -363,8 +395,19 @@ class EntryPointTest(unittest.TestCase):
             "package p; interface N {}",
         )
         self.assertEqual(feign_target(index["p.B"]), "${billing.url}")
+        self.assertEqual(
+            feign_target(index["p.B"], ValueResolver(index, {"billing.url": "http://billing"})), "http://billing"
+        )
         self.assertEqual(feign_target(index["p.S"]), "stock")
         self.assertIsNone(feign_target(index["p.N"]))
+        self.assertEqual(
+            [feign_service_name(index[name]) for name in ("p.B", "p.S", "p.N")], ["billing", "stock", None]
+        )
+
+    def test_feign_service_name_without_a_name(self) -> None:
+        index = index_of('package p; @FeignClient(url = "http://x") interface U {}')
+        self.assertEqual(feign_service_name(index["p.U"]), "")
+        self.assertEqual(feign_target(index["p.U"]), "http://x")
 
 
 class CrossLinkTest(unittest.TestCase):
@@ -384,6 +427,20 @@ class CrossLinkTest(unittest.TestCase):
             "F#call": {"cls": "F", "outbound": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 9},
         }
         self.assertEqual(link_feign_clients(classes, methods), 1)
+        self.assertEqual(methods["F#call"]["calls"], [{"to": "C#create", "line": 9, "remote": True}])
+
+    def test_feign_client_with_a_url_still_prefers_its_named_service(self) -> None:
+        classes = {
+            "C": {"group": "billing"},
+            "O": {"group": "other"},
+            "F": {"group": "orders", "feign": "http://billing.internal"},
+        }
+        methods: Dict[str, Any] = {
+            "O#create": {"cls": "O", "endpoint": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 1},
+            "C#create": {"cls": "C", "endpoint": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 1},
+            "F#call": {"cls": "F", "outbound": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 9},
+        }
+        self.assertEqual(link_feign_clients(classes, methods, {"F": "billing"}), 1)
         self.assertEqual(methods["F#call"]["calls"], [{"to": "C#create", "line": 9, "remote": True}])
 
     def test_event_reaches_listeners_of_superclass(self) -> None:
@@ -471,6 +528,21 @@ class AspectTest(unittest.TestCase):
             matcher.matches("execution(* p.svc.*.*(..))", "p.Timing", {}),
             {"p.svc.OrderService#audit()", "p.svc.OrderService#place()", "p.svc.OrderService#packagePrivate()"},
         )
+
+    def test_execution_with_dots_before_the_method_name_covers_sub_packages(self) -> None:
+        # Checked against AspectJ 1.9.22's own matcher: "p..*(..)" is every method in p and below it.
+        with project_model(self.FILES) as model:
+            targets = aspects.find_advice_targets(model.index, model.beans.names_of(), set())
+        matcher = PointcutMatcher(targets, {})
+        service = {"p.svc.OrderService#audit()", "p.svc.OrderService#place()", "p.svc.OrderService#packagePrivate()"}
+        self.assertEqual(matcher.matches("execution(* p..*(..))", "p.Timing", {}), service)
+        self.assertEqual(matcher.matches("execution(* p.svc..*(..))", "p.Timing", {}), service)
+        self.assertEqual(matcher.matches("execution(* p.svc.OrderService..*(..))", "p.Timing", {}), service)
+        self.assertEqual(
+            matcher.matches("execution(* p.svc..aud*(..))", "p.Timing", {}), {"p.svc.OrderService#audit()"}
+        )
+        self.assertEqual(matcher.matches("execution(* p.sv..*(..))", "p.Timing", {}), set())
+        self.assertEqual(matcher.matches("execution(* q..*(..))", "p.Timing", {}), set())
 
     def test_unknown_pointcut_matches_nothing(self) -> None:
         matcher = PointcutMatcher([], {})

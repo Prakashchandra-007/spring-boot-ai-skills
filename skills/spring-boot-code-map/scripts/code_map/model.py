@@ -19,6 +19,8 @@ class ProjectMethod:
     effective_annotations: Set[str] = field(default_factory=set)  # own + proxy annotations inherited from the class
     calls: List[Dict[str, Any]] = field(default_factory=list)  # resolved edges, as written to data.json
     external_calls: List[Dict[str, Any]] = field(default_factory=list)  # Kafka, HTTP, SQL ... as written to data.json
+    # Targets of ``calls`` reached on the method's own object (bare, this. or super. calls), which skip Spring's proxy.
+    own_object_calls: Set[str] = field(default_factory=set)
 
     @property
     def name(self) -> str:

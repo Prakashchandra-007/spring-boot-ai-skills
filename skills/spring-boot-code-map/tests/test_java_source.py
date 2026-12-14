@@ -123,6 +123,16 @@ class TypeAndDocTest(unittest.TestCase):
         doc = "/**\n * Places an <b>order</b> using {@code Cart}.\n * {@inheritDoc}\n * @param x ignored\n */"
         self.assertEqual(clean_javadoc(doc), "Places an order using Cart.")
 
+    def test_clean_javadoc_keeps_generics_in_code_and_decodes_entities(self) -> None:
+        self.assertEqual(
+            clean_javadoc("/** Returns {@code Map<String, List<Order>>}. */"), "Returns Map<String, List<Order>>."
+        )
+        self.assertEqual(clean_javadoc("/** Returns a {@literal List<Order>}. */"), "Returns a List<Order>.")
+        self.assertEqual(
+            clean_javadoc("/** Returns a List&lt;Order&gt; &amp; more. */"), "Returns a List<Order> & more."
+        )
+        self.assertEqual(clean_javadoc("/** See {@link Order#total()}. */"), "See Order#total().")
+
     def test_clean_javadoc_is_capped(self) -> None:
         self.assertEqual(len(clean_javadoc("/** " + "word " * 200 + "*/")), 400)
 

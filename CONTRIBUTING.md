@@ -38,8 +38,8 @@ Layout:
   one module per step; the [skill README](skills/spring-boot-code-map/README.md) has a table of them.
 - `tests/fixtures/edge-project` is a small two-service project made of parser edge cases. Add a case there
   (or a unit test next to the code it exercises) with every parser fix.
-- `tests/viewer/` builds the page for the demo shop and the fixture project and checks every view in a
-  browser.
+- `tests/viewer/` builds the page for the demo shop, the fixture project and a small two-module project,
+  checks every view in a browser and clicks through the main interactions.
 - `tests/golden/` holds the expected `data.json`, `history.json` and console output for the demo shop and the
   fixture project.
 

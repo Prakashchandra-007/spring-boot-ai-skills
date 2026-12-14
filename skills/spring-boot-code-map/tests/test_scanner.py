@@ -47,6 +47,18 @@ class ScanTest(unittest.TestCase):
         self.assertTrue(data["changes"]["first"])
         self.assertEqual(len(json.loads((output / "history.json").read_text())), 1)
 
+    def test_classes_with_the_same_full_name_are_reported(self) -> None:
+        write_project(self.root, {"legacy/src/main/java/p/B.java": "package p;\npublic class B { }"})
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            data = self.run_scan()
+        self.assertEqual(data["classes"]["p.B"]["file"], "src/main/java/p/B.java")
+        self.assertIn("1 class(es) have the same full name", errors.getvalue())
+        self.assertIn("p.B in src/main/java/p/B.java hides the one in legacy/src/main/java/p/B.java", errors.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()) as quiet:
+            self.run_scan(exclude=["legacy/"])
+        self.assertEqual(quiet.getvalue(), "")
+
     def test_rescan_only_parses_changed_files(self) -> None:
         self.run_scan()
         unchanged = self.run_scan()

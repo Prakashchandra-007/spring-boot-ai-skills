@@ -114,6 +114,10 @@ class ValueResolver:
                 value = first_string_argument(field_record["annotation_args"]["Value"])
         return value
 
+    def fill_placeholders(self, text: str) -> str:
+        """``text`` with its ``${key}`` / ``${key:default}`` placeholders filled from the properties when possible."""
+        return self._fill_placeholders(text, 0)
+
     def _fill_placeholders(self, text: str, depth: int) -> str:
         """``text`` with each ``${key}`` / ``${key:default}`` replaced from the properties when possible.
 
@@ -214,14 +218,14 @@ class BeanRegistry:
             print(f"  ! unexpected --beans file format: {error}", file=sys.stderr)
             return
         for bean_name, bean in beans.items():
-            bean_type = _class_name(bean.get("type"))
+            bean_type = bean_type_fqcn(bean.get("type"))
             if bean_type in self._index:
                 self.names[bean_name] = bean_type
         for bean in beans.values():
-            bean_type = _class_name(bean.get("type"))
+            bean_type = bean_type_fqcn(bean.get("type"))
             if bean_type in self._index:
                 self.dependencies[bean_type] = {
-                    _class_name(beans[dependency].get("type"))
+                    bean_type_fqcn(beans[dependency].get("type"))
                     for dependency in bean.get("dependencies", [])
                     if dependency in beans
                 }
@@ -298,9 +302,13 @@ def _actuator_beans(data: object) -> Dict[str, Dict[str, Any]]:
     return beans
 
 
-def _class_name(bean_type: Optional[str]) -> str:
-    """Bean type without the CGLIB proxy suffix (``Foo$$SpringCGLIB$$0`` -> ``Foo``)."""
-    return CGLIB_SUFFIX.sub("", bean_type or "")
+def bean_type_fqcn(bean_type: Optional[str]) -> str:
+    """The fqcn of a bean type as the scanner writes it.
+
+    Drops the CGLIB proxy suffix (``Foo$$SpringCGLIB$$0`` -> ``Foo``) and writes a nested class the Java
+    source way (``Config$Clock`` -> ``Config.Clock``), since the JVM separates nested classes with ``$``.
+    """
+    return CGLIB_SUFFIX.sub("", bean_type or "").replace("$", ".")
 
 
 def collect_effective_annotations(index: ClassIndex) -> None:

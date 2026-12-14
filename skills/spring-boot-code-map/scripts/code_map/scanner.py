@@ -14,7 +14,7 @@ from . import aspects, cross_links
 from .call_graph import CallGraphBuilder
 from .changes import compare_with_previous, update_history
 from .class_index import ClassIndex
-from .entry_points import EntryPointReader, feign_target
+from .entry_points import EntryPointReader, feign_service_name, feign_target
 from .java_parser import ParseOptions, parse_java_file
 from .json_files import read_json, write_json
 from .layers import assign_layers, promote_bean_classes
@@ -26,7 +26,7 @@ from .project_files import build_module_of, find_java_files, is_excluded, load_s
 from .records import FileRecord
 from .spring_wiring import BeanRegistry, ValueResolver, collect_effective_annotations
 
-PARSER_VERSION = 8  # shown in data.json; bump when the scan output changes meaning
+PARSER_VERSION = 9  # shown in data.json; bump when the scan output changes meaning
 OUTPUT_FOLDER = ".project-map"
 EMPTY_FILE_RECORD: FileRecord = {"package": "", "imports": [], "classes": []}
 JAVAX_EE_PACKAGES = re.compile(r"javax\.(persistence|validation|servlet|annotation|transaction|inject)")
@@ -146,7 +146,7 @@ def build_output(model: ProjectModel) -> LinkedOutput:
     classes, methods = _output_entries(model.index, model.beans, EntryPointReader(model.values))
     listeners = cross_links.find_listeners(model.index, model.values)
     links = {
-        "feign": cross_links.link_feign_clients(classes, methods),
+        "feign": cross_links.link_feign_clients(classes, methods, _feign_service_names(model.index)),
         "messaging": cross_links.link_messages_to_listeners(methods, listeners, model.index),
     }
     advice_count, advised_count, links["aspects"] = aspects.apply_aspects(
@@ -204,6 +204,7 @@ def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedP
     if not relative_paths:
         raise ScanError("No .java files found under " + root)
     classes: Dict[str, ProjectClass] = {}
+    duplicates: List[Tuple[str, str, str]] = []  # (fqcn, file kept out of the map, file shown)
     reparsed = 0
     for relative_path in relative_paths:
         content = _read_bytes(os.path.join(root, relative_path))
@@ -219,9 +220,25 @@ def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedP
         else:
             record = EMPTY_FILE_RECORD  # not cached, so the next scan tries this file again
         for class_record in record["classes"]:
+            earlier = classes.get(class_record["fqcn"])
+            if earlier is not None and earlier.record["file"] != relative_path:
+                duplicates.append((class_record["fqcn"], earlier.record["file"], relative_path))
             classes[class_record["fqcn"]] = ProjectClass(class_record, build_module_of(relative_path))
     cache.save()
+    if duplicates:
+        _warn_about_duplicates(duplicates)
     return ParsedProject(relative_paths, classes, reparsed)
+
+
+def _warn_about_duplicates(duplicates: List[Tuple[str, str, str]]) -> None:
+    """Say which classes share a full name: the map has one entry per name, so only the last file is shown."""
+    fqcn, hidden, shown = duplicates[0]
+    print(
+        f"  ! {len(duplicates)} class(es) have the same full name as a class in another file; the map shows only "
+        f"one of each. For example {fqcn} in {shown} hides the one in {hidden}. "
+        "Use --exclude to choose which files to scan.",
+        file=sys.stderr,
+    )
 
 
 def _read_bytes(path: str) -> Optional[bytes]:
@@ -273,11 +290,17 @@ def _output_entries(
     classes: Dict[str, Any] = {}
     methods: Dict[str, Any] = {}
     for fqcn, project_class in index.classes.items():
-        classes[fqcn] = class_entry(project_class, index, beans)
-        feign = feign_target(project_class)
+        feign = feign_target(project_class, entry_points.values)
+        classes[fqcn] = class_entry(project_class, index, beans, feign)
         for method in project_class.methods:
             methods[method.id] = method_entry(project_class, method, entry_points, feign)
     return classes, methods
+
+
+def _feign_service_names(index: ClassIndex) -> Dict[str, str]:
+    """Class id -> service name, for every Feign client interface."""
+    names = {fqcn: feign_service_name(project_class) for fqcn, project_class in index.classes.items()}
+    return {fqcn: name for fqcn, name in names.items() if name}
 
 
 def _add_builtin_methods(builtins: Dict[str, Dict[str, Any]], classes: Dict[str, Any], methods: Dict[str, Any]) -> None:

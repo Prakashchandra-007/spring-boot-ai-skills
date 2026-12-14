@@ -51,7 +51,7 @@ class EntryPointReader:
     """Reads endpoints and triggers from annotations, resolving constants and ``${...}`` values."""
 
     def __init__(self, values: ValueResolver) -> None:
-        self._values = values
+        self.values = values
 
     def mapping_paths(self, project_class: ProjectClass, args: str) -> List[str]:
         """Paths of a ``@RequestMapping`` / ``@GetMapping`` ... annotation, with constants and ``${...}`` resolved.
@@ -61,7 +61,7 @@ class EntryPointReader:
         expressions = argument_expressions(args, ("value", "path"))
         if not expressions:
             return [""]
-        return [self._values.resolve(expression, project_class) or expression.strip('"') for expression in expressions]
+        return [self.values.resolve(expression, project_class) or expression.strip('"') for expression in expressions]
 
     def endpoint(self, project_class: ProjectClass, method: ProjectMethod) -> Optional[Dict[str, str]]:
         """``{"verb": "GET", "path": "/orders/{id}"}`` for a request-mapped method, else None.
@@ -106,7 +106,7 @@ class EntryPointReader:
         for attribute in SCHEDULE_ATTRIBUTES:
             expressions = argument_expressions(args, (attribute,))
             if expressions:
-                value = self._values.resolve(expressions[0], project_class) or named_argument(args, attribute)
+                value = self.values.resolve(expressions[0], project_class) or named_argument(args, attribute)
                 time_unit = named_argument(args, "timeUnit")  # fixedRate & co. count milliseconds unless set
                 return f"{attribute} = {value}" + (f", timeUnit = {time_unit}" if time_unit else "")
         return args
@@ -114,7 +114,7 @@ class EntryPointReader:
     def _describe_destination(self, expression: str, project_class: ProjectClass) -> str:
         """``orders.v1`` for a literal; ``orders.v1 (Topics.ORDERS)`` when it came from a constant or property."""
         written = expression.strip('"')
-        resolved = self._values.resolve(expression, project_class)
+        resolved = self.values.resolve(expression, project_class)
         if not resolved:
             return written
         return resolved if resolved == written else f"{resolved} ({written})"
@@ -125,16 +125,27 @@ def _join_paths(base_path: str, path: str) -> str:
     return "/" + "/".join(part.strip("/") for part in (base_path, path) if part and part.strip("/"))
 
 
-def feign_target(project_class: ProjectClass) -> Optional[str]:
-    """URL or service name a ``@FeignClient`` interface calls, else None."""
-    target = None
+def feign_service_name(project_class: ProjectClass) -> Optional[str]:
+    """The service a ``@FeignClient`` interface calls: ``name``, ``value`` or the only string; None if not a client."""
+    service = None
     for name, args in project_class.annotations:
         if name == "FeignClient":
             literals = string_literals(args)
-            target = (
-                named_argument(args, "url")
-                or named_argument(args, "name")
-                or named_argument(args, "value")
-                or (literals[0] if literals else args)
-            )
-    return target
+            service = named_argument(args, "name") or named_argument(args, "value")
+            if service is None and not re.match(r"\s*\w+\s*=", args):
+                service = literals[0] if literals else args
+            service = service or ""
+    return service
+
+
+def feign_target(project_class: ProjectClass, values: Optional[ValueResolver] = None) -> Optional[str]:
+    """What a ``@FeignClient`` interface calls, as shown on the map: its ``url`` (with ``${...}`` filled in when
+    ``values`` are given), else its service name; None when the class is not a Feign client."""
+    service = feign_service_name(project_class)
+    if service is None:
+        return None
+    for name, args in project_class.annotations:
+        url = named_argument(args, "url") if name == "FeignClient" else None
+        if url:
+            return values.fill_placeholders(url) if values else url
+    return service

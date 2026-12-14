@@ -46,7 +46,7 @@ ruff check . && ruff format --check .        # lint and formatting (pip install 
 mypy --strict scripts/code_map scripts/scan.py scripts/describe.py scripts/build.py
 ```
 
-The page has a browser test that opens the built map of the demo shop and of the fixture project, visits every view and checks that nothing throws. It needs Node 18+ and is not required to use the skill:
+The page has a browser test that opens the built maps of the demo shop and the fixture projects, visits every view, checks that nothing throws and that every arrow joins two visible cards, and clicks and types through search, the API filter, module, class and function navigation, callers and callees, the APIs page, flows and What changed. It needs Node 18+ and is not required to use the skill:
 
 ```bash
 cd tests/viewer && npm install && npx playwright install chromium && npm test

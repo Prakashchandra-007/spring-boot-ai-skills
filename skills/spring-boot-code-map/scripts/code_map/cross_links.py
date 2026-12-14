@@ -36,10 +36,13 @@ def normalise_path(path: str) -> str:
     return PATH_VARIABLE.sub("{}", (path or "/").rstrip("/") or "/")
 
 
-def link_feign_clients(classes: OutputClasses, methods: OutputMethods) -> int:
+def link_feign_clients(
+    classes: OutputClasses, methods: OutputMethods, service_names: Optional[Dict[str, str]] = None
+) -> int:
     """Add a ``remote`` call from each Feign client method to the controller method serving that path.
 
-    Prefers controllers in the build module named like the Feign client; matches the exact path, else
+    Prefers controllers in the build module named like the service the client calls (``service_names``:
+    class id -> ``@FeignClient(name)``; else the class's ``feign`` entry); matches the exact path, else
     the longest controller path the client path ends with. Returns the number of links added.
     """
     endpoints = [
@@ -53,7 +56,8 @@ def link_feign_clients(classes: OutputClasses, methods: OutputMethods) -> int:
         outbound = method.get("outbound")
         if not outbound:
             continue
-        best = _best_endpoint(outbound, (classes[method["cls"]].get("feign") or "").strip(), endpoints, classes)
+        service_name = (service_names or {}).get(method["cls"]) or classes[method["cls"]].get("feign") or ""
+        best = _best_endpoint(outbound, service_name.strip(), endpoints, classes)
         if best and best.method_id != method_id:
             method["calls"].append({"to": best.method_id, "line": method["line"], "remote": True})
             linked += 1

@@ -32,10 +32,15 @@ from .java_source import (
 )
 from .records import ChainStep, ClassRecord, FieldRecord, FileRecord, MethodRecord, ParameterRecord, RawCall
 
+# "record" is only a keyword before a name and its components, "record Point(" or "record Pair<A, B>(": elsewhere
+# it can be a variable, as in "if (record instanceof Order order) {".
 TYPE_DECLARATION = re.compile(
-    r"(?<![\w.$@])(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)|@\s*interface\s+([A-Za-z_$][\w$]*)"
+    r"(?<![\w.$@])(?:(class|interface|enum)\s+([A-Za-z_$][\w$]*)|(record)\s+([A-Za-z_$][\w$]*)(?=\s*[<(]))"
+    r"|@\s*interface\s+([A-Za-z_$][\w$]*)"
 )
-DECLARES_TYPE = re.compile(r"(?<![\w.$@])(class|interface|enum|record)\s+[A-Za-z_$]|@\s*interface\s")
+DECLARES_TYPE = re.compile(
+    r"(?<![\w.$@])(?:(?:class|interface|enum)\s+[A-Za-z_$]|record\s+[A-Za-z_$][\w$]*\s*[<(])|@\s*interface\s"
+)
 METHOD_SIGNATURE = re.compile(
     r"^\s*(?P<mods>(?:(?:public|protected|private|static|final|abstract|synchronized|native|default|strictfp)\s+)*)"
     r"(?:<(?P<tp>[^()]*?)>\s*)?"
@@ -173,10 +178,11 @@ def find_type_declarations(masked: MaskedSource) -> List[TypeDeclaration]:
     for match, statement_start, body_start, body_end in found:
         while enclosing and not (enclosing[-1].body_start < body_start < enclosing[-1].body_end):
             enclosing.pop()
-        name = match.group(2) or match.group(3)
+        kind = match.group(1) or match.group(3) or "annotation"
+        name = match.group(2) or match.group(4) or match.group(5)
         outer = enclosing[-1].qualified_name if enclosing else None
         declaration = TypeDeclaration(
-            kind=match.group(1) or "annotation",
+            kind=kind,
             name=name,
             qualified_name=outer + "." + name if outer else name,
             outer_name=outer,

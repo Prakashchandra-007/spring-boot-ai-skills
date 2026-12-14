@@ -42,7 +42,7 @@ Options: `--exclude generated,legacy-batch` (skip every file whose path contains
 
 **Optional runtime help for tricky wiring:** if the user can run the app locally with Actuator's beans endpoint exposed, `curl localhost:8080/actuator/beans > beans.json` and pass `--beans beans.json`. The scanner then uses the real bean dependencies to decide which implementation is injected where (useful with profiles and `@ConditionalOn...`). Only suggest this when the map shows many "one of N implementations" calls; never start the app yourself without asking.
 
-Read the printed summary to the user in one or two lines (classes, functions, APIs, modules, Spring Boot/Java version, and on re-runs what changed). If a large share of classes is generated code (MyBatis generator, OpenAPI, protobuf), suggest re-running with `--exclude`.
+Read the printed summary to the user in one or two lines (classes, functions, APIs, modules, Spring Boot/Java version, and on re-runs what changed). If a large share of classes is generated code (MyBatis generator, OpenAPI, protobuf), suggest re-running with `--exclude`. If the scan warns that classes have the same full name in more than one file (often an old copy of a service or module), tell the user which copy is shown and offer to re-run with `--exclude` for the other one.
 
 ### 3. Write descriptions (the batch loop)
 ```bash

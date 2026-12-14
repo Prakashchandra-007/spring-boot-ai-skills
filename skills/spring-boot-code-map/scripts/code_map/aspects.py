@@ -79,6 +79,18 @@ def type_pattern(pattern: str) -> re.Pattern[str]:
     return re.compile("^" + regex + "$")
 
 
+def type_or_below_pattern(pattern: str) -> re.Pattern[str]:
+    """``com.acme`` written as ``com.acme..`` before a method name: that type or package, or anything below it.
+
+    AspectJ reads ``execution(* com.acme..*(..))`` as every method of every type in ``com.acme`` and its
+    sub-packages, so ``..`` right before the method name works like ``..*`` on the type.
+    """
+    regex = type_pattern(pattern).pattern
+    if not regex.endswith("$"):
+        return re.compile(r".*")
+    return re.compile(regex[:-1] + r"(?:\..+)?$")
+
+
 def split_operators(expression: str, operators: Tuple[str, ...]) -> List[str]:
     """Split a pointcut expression on operators that are outside parentheses."""
     parts: List[str] = []
@@ -251,11 +263,14 @@ class PointcutMatcher:
         # execution(@Audited * *(..)) only matches methods carrying that annotation.
         required_annotations = {simple_type_name(word[1:]) for word in prefix_words if word.startswith("@")}
         declaring = method_pattern.group(2)
-        if "." in declaring.replace("..", "\x00"):
+        if "." in declaring:
             type_part, name_part = declaring.rsplit(".", 1)
         else:
             type_part, name_part = "*", declaring
-        type_regex, name_regex = type_pattern(type_part), glob_pattern(name_part)
+        # In "com.acme..*(..)" the ".." stands right before the method name.
+        below = type_part.endswith(".")
+        type_regex = type_or_below_pattern(type_part[:-1]) if below else type_pattern(type_part)
+        name_regex = glob_pattern(name_part)
         public_only = "public" in prefix_words
 
         name_matches: Dict[str, bool] = {}  # many methods share a name: match each name once
@@ -280,8 +295,9 @@ def apply_aspects(
     """Mark advice and advised methods in the output.
 
     Sets ``advises`` / ``advisesSample`` / ``adviceKind`` on advice methods and ``advisedBy`` on the
-    methods they wrap, and flags same-class calls to advised methods (``selfCall: aspect``) because
-    those bypass the proxy. Returns (advice count, advised method count, links).
+    methods they wrap. Calls to an advised method on the caller's own object (``save()``, ``this.save()``,
+    ``super.save()``, also of an inherited method) get ``selfCall: aspect``, because those bypass the proxy.
+    Returns (advice count, advised method count, links).
     """
     pointcuts, advice_list = find_aspects(index)
     matcher = PointcutMatcher(find_advice_targets(index, bean_names, bean_classes), pointcuts)
@@ -301,13 +317,9 @@ def apply_aspects(
     for method_id, advice_ids in advised_by.items():
         if method_id in methods:
             methods[method_id]["advisedBy"] = advice_ids
-    for method in methods.values():
-        for call in method["calls"]:
-            if (
-                call["to"] in advised_by
-                and call["to"].split("#")[0] == method["cls"]
-                and not call.get("via")
-                and not call.get("remote")
-            ):
-                call["selfCall"] = sorted(set(call.get("selfCall", [])) | {"aspect"})
+    for project_class in index.classes.values():
+        for project_method in project_class.methods:
+            for call in methods[project_method.id]["calls"]:
+                if call["to"] in advised_by and call["to"] in project_method.own_object_calls:
+                    call["selfCall"] = sorted(set(call.get("selfCall", [])) | {"aspect"})
     return len(advice_list), len(advised_by), links

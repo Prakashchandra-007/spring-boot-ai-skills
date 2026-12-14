@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -10,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any, Dict, List
+from unittest import mock
 
 import support  # noqa: F401  (puts scripts/ on sys.path)
 from scan_runner import DEMO_SHOP, SCAN_SCRIPT
@@ -152,6 +155,31 @@ class CallTextTest(unittest.TestCase):
         )
 
 
+class CallTreeTest(unittest.TestCase):
+    def test_a_shared_helper_is_listed_once(self) -> None:
+        from describe import CallTreePrinter  # noqa: PLC0415  (scripts/ is on sys.path once support is imported)
+
+        # Six layers of six functions, each calling all six of the next layer: 42 functions, ~56,000 paths.
+        methods = {
+            f"C#m{layer}_{i}()": {
+                "cls": "C",
+                "name": f"m{layer}_{i}",
+                "calls": [{"to": f"C#m{layer + 1}_{j}()", "line": 1} for j in range(6)] if layer < 6 else [],
+            }
+            for layer in range(7)
+            for i in range(6)
+        }
+        project = mock.Mock(data={"methods": methods, "classes": {"C": {"layer": "service"}}}, descriptions={})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            CallTreePrinter(project, 6).print_tree("C#m0_0()")
+        lines = output.getvalue().splitlines()
+        self.assertLess(len(lines), 300)
+        self.assertEqual(lines[:3], ["- C#m0_0()", "  - C#m1_0()", "    - C#m2_0()"])
+        self.assertIn("    - C#m2_0()  (its calls are listed above)", lines)
+        self.assertEqual(sum(1 for line in lines if line.strip() == "- C#m5_0()"), 1, "expanded once")
+
+
 class PageTest(unittest.TestCase):
     def setUp(self) -> None:
         self.data = scan_data({"p.OrderService#place(Order)": method("place")})
@@ -185,6 +213,27 @@ class PageTest(unittest.TestCase):
             [(flow["id"], flow["outdated"], len(flow["steps"])) for flow in shown], [("a", False, 1), ("b", True, 1)]
         )
         self.assertEqual(broken, ["Partly gone", "c"])
+
+    def test_hand_edited_descriptions_and_flows_do_not_stop_the_build(self) -> None:
+        shown, outdated = viewer_descriptions(
+            self.data, {"p.OrderService": "Written by hand", "p.OrderService#place(Order)": 3, "app": {"hash": "x"}}
+        )
+        self.assertEqual((shown, outdated), ({"p.OrderService": {"t": "Written by hand", "s": True}}, 1))
+        self.assertEqual(viewer_descriptions(self.data, ["not", "a", "map"]), ({}, 0))
+        flows = [
+            {"title": "No id", "steps": [{"m": "p.OrderService#place(Order)", "text": "Place it."}]},
+            {"id": 7, "steps": [{"m": "p.OrderService#place(Order)"}, {"m": ["not", "an", "id"]}]},
+            {"id": "steps-as-text", "steps": ["p.OrderService#place(Order)"]},
+            {"id": "no-steps"},
+            "not a flow",
+        ]
+        shown_flows, broken = viewer_flows(self.data, flows)
+        self.assertEqual(
+            [(flow["id"], flow["title"], flow["outdated"], flow["steps"][0]["text"]) for flow in shown_flows],
+            [("flow-1", "No id", False, "Place it."), ("7", "7", True, "")],
+        )
+        self.assertEqual(broken, ["7", "steps-as-text", "no-steps", "flow 5 (not a flow)"])
+        self.assertEqual(viewer_flows(self.data, {"id": "a map"}), ([], ["flows.json (not a list of flows)"]))
 
     def test_render_escapes_closing_tags(self) -> None:
         page = render_page("<script>const D = /*__DATA__*/null;</script>", {"code": "</script><b>"})
