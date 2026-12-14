@@ -36,7 +36,11 @@ def parse_arguments(argv: Optional[List[str]] = None) -> ScanOptions:
         help="optional JSON from Spring Boot Actuator /actuator/beans, "
         "to resolve which implementation is injected where",
     )
-    parser.add_argument("--exclude", default="", help="comma-separated path parts to skip, e.g. generated,legacy-batch")
+    parser.add_argument(
+        "--exclude",
+        default="",
+        help="comma-separated texts; files whose path contains any of them are skipped, e.g. generated,legacy-batch",
+    )
     args = parser.parse_args(argv)
     return ScanOptions(
         root=args.root,

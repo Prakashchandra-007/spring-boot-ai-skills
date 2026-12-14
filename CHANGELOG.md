@@ -32,6 +32,23 @@
 - A scan with no changes printed the previous scan's change summary.
 - `describe.py apply --file my-answers.json` deleted that file. Only the default `.project-map/answers.json`
   is removed now.
+- Packages named like build folders (`com.acme.build`, `.out`, `.bin`, `.target`, `.dist`) were skipped, so
+  their classes were missing from the map.
+- The parse cache ignored the scanner version, so after an upgrade unchanged files kept their old parse. A
+  file the parser failed on was cached as empty and stayed missing until it was edited. (Parser version 7:
+  the cache is rebuilt once.)
+- `describe.py apply` replaced an unreadable `descriptions.json` (for example after a git merge conflict)
+  with only the new batch. It now stops and says which file to fix.
+- `int a, b;` recorded only `b`, with the type `int a,`. Every field of a declaration is read now.
+- With `--base-package com.acme.shop`, classes in `com.acme.shopping` went to a module called "Ping".
+- `execution(@Audited * *(..))` matched every method instead of only `@Audited` ones.
+- A call such as `save()` to a `@Transactional` method inherited from a superclass was not flagged as
+  bypassing Spring's proxy.
+- A parameter or local variable could be resolved to the value of an unrelated instance field with the
+  same name in another class (for example a `topic` parameter shown as an unrelated topic).
+- YAML values with `#` inside quotes were cut at the `#`, and `key: value` lines inside multi-line (`|`)
+  text were read as configuration.
+- The map page escapes `<!--` in the embedded data, so code containing it cannot break the page's script.
 
 ### Added
 - Unit tests, golden-output tests on the demo shop and a fixture project of parser edge cases, and a CI
