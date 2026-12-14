@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -10,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any, Dict, List
+from unittest import mock
 
 import support  # noqa: F401  (puts scripts/ on sys.path)
 from scan_runner import DEMO_SHOP, SCAN_SCRIPT
@@ -150,6 +153,31 @@ class CallTextTest(unittest.TestCase):
             call_note({"via": "kafka", "topic": "orders", "maybe": True, "of": 2, "selfCall": ["@Transactional"]}),
             " [via kafka orders; one of 2 implementations; same-class call: @Transactional NOT applied]",
         )
+
+
+class CallTreeTest(unittest.TestCase):
+    def test_a_shared_helper_is_listed_once(self) -> None:
+        from describe import CallTreePrinter  # noqa: PLC0415  (scripts/ is on sys.path once support is imported)
+
+        # Six layers of six functions, each calling all six of the next layer: 42 functions, ~56,000 paths.
+        methods = {
+            f"C#m{layer}_{i}()": {
+                "cls": "C",
+                "name": f"m{layer}_{i}",
+                "calls": [{"to": f"C#m{layer + 1}_{j}()", "line": 1} for j in range(6)] if layer < 6 else [],
+            }
+            for layer in range(7)
+            for i in range(6)
+        }
+        project = mock.Mock(data={"methods": methods, "classes": {"C": {"layer": "service"}}}, descriptions={})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            CallTreePrinter(project, 6).print_tree("C#m0_0()")
+        lines = output.getvalue().splitlines()
+        self.assertLess(len(lines), 300)
+        self.assertEqual(lines[:3], ["- C#m0_0()", "  - C#m1_0()", "    - C#m2_0()"])
+        self.assertIn("    - C#m2_0()  (its calls are listed above)", lines)
+        self.assertEqual(sum(1 for line in lines if line.strip() == "- C#m5_0()"), 1, "expanded once")
 
 
 class PageTest(unittest.TestCase):

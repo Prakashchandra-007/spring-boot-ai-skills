@@ -19,7 +19,7 @@ import argparse
 import os
 import re
 import sys
-from typing import AbstractSet, Any, Callable, Dict, List
+from typing import AbstractSet, Any, Callable, Dict, List, Set
 
 from code_map.descriptions import (
     Descriptions,
@@ -159,13 +159,18 @@ def find_trace_start(methods: Dict[str, Any], text: str) -> List[str]:
 
 
 class CallTreePrinter:
-    """Prints what a function calls, depth first, with descriptions, aspects and outside calls."""
+    """Prints what a function calls, depth first, with descriptions, aspects and outside calls.
+
+    A function's calls are listed the first time it appears; later appearances point back to it, so a
+    helper called from many places does not repeat its whole subtree each time (which grows exponentially).
+    """
 
     def __init__(self, project: ProjectMap, max_depth: int) -> None:
         self.methods = project.data["methods"]
         self.classes = project.data["classes"]
         self.descriptions = project.descriptions
         self.max_depth = max_depth
+        self.expanded: Set[str] = set()  # functions whose calls are already listed above
 
     def print_tree(self, method_id: str, depth: int = 0, path: AbstractSet[str] = frozenset(), how: str = "") -> None:
         method = self.methods.get(method_id)
@@ -181,12 +186,15 @@ class CallTreePrinter:
             if method["calls"]:
                 print(indent + "...")
             return
+        self.expanded.add(method_id)
         path = path | {method_id}
         for call in method["calls"]:
             if self._is_data_accessor(call["to"]):
                 continue
             if call["to"] in path:
                 print(indent + "- " + call["to"] + call_note(call) + "  (recursive, see above)")
+            elif call["to"] in self.expanded:
+                print(indent + "- " + call["to"] + call_note(call) + "  (its calls are listed above)")
             else:
                 self.print_tree(call["to"], depth + 1, path, call_note(call))
 

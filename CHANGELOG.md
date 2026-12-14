@@ -80,6 +80,10 @@
   and is called by the module had all its arrows drawn to one copy; removed classes were not counted in
   "changes since the previous scan" (which also said "1 changes"); and searching "order service" could list
   OrderController above OrderService.
+- A Feign client with `url = "${warehouse.url}"` showed the raw placeholder as its target, and a client with
+  both `name` and `url` was not linked to the project service of that name.
+- `describe.py trace` listed a shared helper's calls again every time it was reached, so a project of 42
+  functions gave about 56,000 lines. Each function's calls are now listed once.
 
 ### Added
 - Calls made on the result of another call (`orders.load(id).total()`) are recorded and followed while each
