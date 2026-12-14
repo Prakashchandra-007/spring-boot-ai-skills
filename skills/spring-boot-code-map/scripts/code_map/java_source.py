@@ -9,6 +9,7 @@ found in a masked copy points at the same character in the original.
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 from typing import List, NamedTuple, Optional, Sequence
 
@@ -20,6 +21,8 @@ ANNOTATION_PATTERN = re.compile(r"@\s*([A-Za-z_][\w.]*)")
 _SPECIAL_CHARACTER = re.compile(r"[/\"']")
 _CLOSING_BRACKET = {"(": ")", "{": "}", "[": "]"}
 _WHITESPACE = " \t\r\n"
+_HIDE_ANGLES = str.maketrans("<>", "\x01\x02")
+_SHOW_ANGLES = str.maketrans("\x01\x02", "<>")
 
 
 class Javadoc(NamedTuple):
@@ -231,7 +234,11 @@ def simple_type_name(type_text: Optional[str]) -> str:
 
 
 def clean_javadoc(raw: str) -> str:
-    """The first descriptive part of a Javadoc comment as one plain line (tags and HTML removed, max 400 chars)."""
+    """The first descriptive part of a Javadoc comment as one plain line (tags and HTML removed, max 400 chars).
+
+    >>> clean_javadoc("/** Returns the <b>open</b> orders as {@code List<Order>}, newest first. */")
+    'Returns the open orders as List<Order>, newest first.'
+    """
     body = re.sub(r"^/\*\*|\*/$", "", raw.strip())
     lines = []
     for raw_line in body.splitlines():
@@ -240,10 +247,12 @@ def clean_javadoc(raw: str) -> str:
             break
         lines.append(line)
     text = " ".join(" ".join(lines).split())
+    # Code in {@code List<Order>} is shown as written, so its <...> must survive the removal of HTML tags.
+    text = re.sub(r"\{@(?:code|literal)\s+([^}]*)\}", lambda code: code.group(1).translate(_HIDE_ANGLES), text)
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"\{@inheritDoc\}", "", text).strip()
     text = re.sub(r"\{@\w+\s+([^}]*)\}", r"\1", text)
-    return text[:400]
+    return html.unescape(text.translate(_SHOW_ANGLES))[:400]
 
 
 def string_literals(text: Optional[str]) -> List[str]:
