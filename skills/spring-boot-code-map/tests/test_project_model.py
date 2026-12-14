@@ -68,6 +68,15 @@ class ClassIndexTest(unittest.TestCase):
         )
         self.assertEqual(index.resolve("Item", index["z.User"]), "y.Item")
 
+    def test_resolve_prefers_a_type_nested_in_the_class_or_its_outer_classes(self) -> None:
+        index = index_of(
+            "package m; public class AExample { public static class Criteria {} }",
+            "package m; public class BExample { public static class Criteria {} class Builder {} }",
+        )
+        self.assertEqual(index.resolve("Criteria", index["m.BExample"]), "m.BExample.Criteria")
+        self.assertEqual(index.resolve("Criteria", index["m.BExample.Builder"]), "m.BExample.Criteria")
+        self.assertEqual(index.resolve("Criteria", index["m.AExample"]), "m.AExample.Criteria")
+
     def test_supertypes_and_implementations(self) -> None:
         local = self.index["c.Local"]
         self.assertEqual((local.superclass, local.interfaces), ("c.Base", ["c.Api"]))
