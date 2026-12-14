@@ -38,7 +38,7 @@ The folder containing the root `pom.xml` / `build.gradle` (or the repo root hold
 ```bash
 python3 $SKILL/scripts/scan.py <root>
 ```
-Options: `--exclude generated,legacy-batch` (skip path parts, e.g. generated code), `--group-by package|name` (override how modules are formed), `--base-package com.acme`, `--no-snippets` (don't embed code in the page), `--include-tests`, `--beans beans.json` (see below).
+Options: `--exclude generated,legacy-batch` (skip every file whose path contains one of these texts, e.g. generated code; use specific names, since `api` would also skip `rapid-pay/...`), `--group-by package|name` (override how modules are formed), `--base-package com.acme`, `--no-snippets` (don't embed code in the page), `--include-tests`, `--beans beans.json` (see below).
 
 **Optional runtime help for tricky wiring:** if the user can run the app locally with Actuator's beans endpoint exposed, `curl localhost:8080/actuator/beans > beans.json` and pass `--beans beans.json`. The scanner then uses the real bean dependencies to decide which implementation is injected where (useful with profiles and `@ConditionalOn...`). Only suggest this when the map shows many "one of N implementations" calls; never start the app yourself without asking.
 

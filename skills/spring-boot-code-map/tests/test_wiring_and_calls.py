@@ -148,6 +148,8 @@ class SpringWiringTest(unittest.TestCase):
         index = index_of(
             'package p; public class Topics { public static final String A = "a-${env:dev}"; }',
             'package q; class Uses { static final String LOCAL = "local"; @Value("${queue}") String queue; }',
+            'package r; interface Names { String B = "b"; }',
+            'package r; class Holder { private String topic = "orders"; }',
         )
         values = ValueResolver(index, {"queue": "audit"})
         uses = index["q.Uses"]
@@ -156,6 +158,8 @@ class SpringWiringTest(unittest.TestCase):
         self.assertEqual(values.resolve("LOCAL", uses), "local")
         self.assertEqual(values.resolve("queue", uses), "audit")
         self.assertEqual(values.resolve("A", None), "a-dev")  # unique constant name
+        self.assertEqual(values.resolve("B", None), "b")  # interface fields are constants too
+        self.assertIsNone(values.resolve("topic", uses))  # an instance field in another class is not
         self.assertEqual(values.resolve('"${missing}"', uses), "${missing}")
         self.assertIsNone(values.resolve("Unknown.X", uses))
         self.assertIsNone(values.resolve("a + b", uses))
@@ -178,6 +182,26 @@ class CallGraphTest(unittest.TestCase):
             calls_of(methods, "p.StandardOrders#placeTwice(Long)"),
             [("p.StandardOrders#place(Long)", {"selfCall": ["Transactional"]})],
         )
+
+    def test_calls_to_inherited_proxied_methods_are_self_calls(self) -> None:
+        files = {
+            "src/main/java/p/Base.java": """
+                package p;
+                public abstract class Base { @Transactional public void save() { } }
+            """,
+            "src/main/java/p/Child.java": """
+                package p;
+                @Service public class Child extends Base {
+                    private Child other;
+                    public void run() { save(); }
+                    public void viaOther() { other.save(); }
+                }
+            """,
+        }
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", {"selfCall": ["Transactional"]})])
+        self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
 
     def test_outside_system_calls(self) -> None:
         with project_model(ORDERS) as model:
@@ -343,6 +367,18 @@ class AspectTest(unittest.TestCase):
         self.assertEqual((output.advice_count, output.advised_count), (4, 3))
         # place() calls audit() on itself, so the aspects around audit() do not run for that call.
         self.assertEqual(methods["p.svc.OrderService#place()"]["calls"][0]["selfCall"], ["aspect"])
+
+    def test_execution_with_an_annotation_needs_that_annotation(self) -> None:
+        with project_model(self.FILES) as model:
+            targets = aspects.find_advice_targets(model.index, model.beans.names_of(), set())
+        matcher = PointcutMatcher(targets, {})
+        self.assertEqual(
+            matcher.matches("execution(@p.Tracked * *(..))", "p.Timing", {}), {"p.svc.OrderService#audit()"}
+        )
+        self.assertEqual(
+            matcher.matches("execution(* p.svc.*.*(..))", "p.Timing", {}),
+            {"p.svc.OrderService#audit()", "p.svc.OrderService#place()", "p.svc.OrderService#packagePrivate()"},
+        )
 
     def test_unknown_pointcut_matches_nothing(self) -> None:
         matcher = PointcutMatcher([], {})

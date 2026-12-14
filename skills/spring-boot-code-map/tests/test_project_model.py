@@ -213,6 +213,20 @@ class ModuleGroupingTest(unittest.TestCase):
         self.assertEqual(sorted(layout.modules), ["core", "order", "payment"])
         self.assertEqual(layout.modules["order"], {"id": "order", "name": "Order", "group": None})
 
+    def test_base_package_is_matched_by_whole_segments(self) -> None:
+        classes = classes_in(
+            {
+                "src/A.java": "package com.acme.shop.order; class OrderService {}",
+                "src/B.java": "package com.acme.shopping.cart; class CartService {}",
+            }
+        )
+        assign_modules(list(classes.values()), "package", "com.acme.shop")
+        modules = {fqcn: c.module for fqcn, c in classes.items()}
+        # com.acme.shopping is outside com.acme.shop, not a module called "ping".
+        self.assertEqual(
+            modules, {"com.acme.shop.order.OrderService": "order", "com.acme.shopping.cart.CartService": "core"}
+        )
+
     def test_multi_module_ids_include_build_module(self) -> None:
         classes = classes_in(
             {

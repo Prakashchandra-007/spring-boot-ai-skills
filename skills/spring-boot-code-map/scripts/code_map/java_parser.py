@@ -326,31 +326,57 @@ def _parse_member(
     first_paren = signature.find("(")
     first_equals = signature.find("=")
     if first_paren == -1 or (first_equals != -1 and first_equals < first_paren):
-        field = _parse_field(signature, masked.without_comments[start:end], annotations)
-        if field is not None:
-            record["fields"].append(field)
+        record["fields"].extend(_parse_fields(signature, masked.without_comments[start:end], annotations))
         return
     method = _parse_method(record, signature, annotations, start, end, body, context)
     if method is not None:
         record["methods"].append(method)
 
 
-def _parse_field(signature: str, header_with_strings: str, annotations: List[Annotation]) -> Optional[FieldRecord]:
-    """A field from its signature, e.g. ``private static final String TOPIC = "orders"``."""
-    declaration = FIELD_MODIFIERS.sub(" ", signature.split("=", maxsplit=1)[0]).strip()
+def _parse_fields(signature: str, header_with_strings: str, annotations: List[Annotation]) -> List[FieldRecord]:
+    """The fields of one declaration, e.g. ``private static final String TOPIC = "orders"`` or ``int a, b = 2``."""
+    first_end = _end_of_first_declarator(signature)
+    declaration = FIELD_MODIFIERS.sub(" ", signature[:first_end]).strip()
     match = TYPE_AND_NAME.match(" ".join(declaration.split()))
     if not match:
-        return None
-    name = match.group(2)
-    constant = re.search(r"\b" + re.escape(name) + r"\s*=\s*\"([^\"]*)\"\s*$", " ".join(header_with_strings.split()))
-    return {
-        "type": " ".join(match.group(1).split()),
-        "name": name,
-        "annotations": [annotation_name for annotation_name, _ in annotations],
-        "annotation_args": {annotation_name: args for annotation_name, args in annotations if args},
-        "constant_value": constant.group(1) if constant else None,
-        "is_static": " static " in " " + signature + " ",
-    }
+        return []
+    field_type = " ".join(match.group(1).split())
+    names = [match.group(2)]
+    # Further declarators: ", b" or ", c = 3" after the first one and its initialiser, if it has one.
+    rest = signature[first_end:]
+    later_declarators = split_top_level(rest, split_generics=True)[1 if rest.startswith("=") else 0 :]
+    for declarator in later_declarators:
+        later_name = re.match(r"[A-Za-z_$][\w$]*", declarator)
+        if later_name:
+            names.append(later_name.group(0))
+    text_with_strings = " ".join(header_with_strings.split())
+    fields: List[FieldRecord] = []
+    for name in names:
+        constant = re.search(r"\b" + re.escape(name) + r"\s*=\s*\"([^\"]*)\"\s*(?:,|$)", text_with_strings)
+        fields.append(
+            {
+                "type": field_type,
+                "name": name,
+                "annotations": [annotation_name for annotation_name, _ in annotations],
+                "annotation_args": {annotation_name: args for annotation_name, args in annotations if args},
+                "constant_value": constant.group(1) if constant else None,
+                "is_static": " static " in " " + signature + " ",
+            }
+        )
+    return fields
+
+
+def _end_of_first_declarator(signature: str) -> int:
+    """Index of the first ``,`` or ``=`` outside generics and brackets (the end of ``Map<K, V> name``)."""
+    depth = 0
+    for index, char in enumerate(signature):
+        if char in "<([{":
+            depth += 1
+        elif char in ">)]}":
+            depth -= 1
+        elif char in ",=" and depth == 0:
+            return index
+    return len(signature)
 
 
 def parse_parameters(parameter_text: str) -> List[ParameterRecord]:

@@ -55,6 +55,24 @@ class FindJavaFilesTest(TemporaryFolderTest):
         with_tests = find_java_files(str(self.root), True)
         self.assertEqual(len(with_tests), 4)
 
+    def test_packages_named_like_build_folders_are_scanned(self) -> None:
+        write_project(
+            self.root,
+            {
+                "src/main/java/com/acme/build/BuildService.java": "class BuildService {}",
+                "src/main/java/com/acme/out/Outbox.java": "class Outbox {}",
+                "src/main/java/com/acme/generated/Gen.java": "class Gen {}",
+                "build/classes/java/main/Copied.java": "class Copied {}",
+                "svc/target/src/main/java/Stale.java": "class Stale {}",
+            },
+        )
+        found = [
+            os.path.relpath(path, self.root).replace(os.sep, "/") for path in find_java_files(str(self.root), False)
+        ]
+        self.assertEqual(
+            found, ["src/main/java/com/acme/build/BuildService.java", "src/main/java/com/acme/out/Outbox.java"]
+        )
+
     def test_is_excluded_matches_path_parts(self) -> None:
         self.assertTrue(is_excluded("legacy-batch/src/A.java", ["legacy-batch"]))
         self.assertFalse(is_excluded("src/A.java", ["legacy"]))
@@ -115,6 +133,10 @@ class PropertiesTest(TemporaryFolderTest):
         text = "app:\n  topic: orders  # main\n  name: 'x'\n  list:\n    - a\n  text: |\n    long\n---\nserver:\n  port: 80\n"
         self.assertEqual(parse_simple_yaml(text), [("app.topic", "orders"), ("app.name", "x"), ("server.port", "80")])
 
+    def test_yaml_quoted_hash_and_block_text(self) -> None:
+        text = 'a:\n  topic: "orders#v1"  # note\n  sql: |\n    select: 1\n    from: t\n  next: "ok"\nb: 2\n'
+        self.assertEqual(parse_simple_yaml(text), [("a.topic", "orders#v1"), ("a.next", "ok"), ("b", "2")])
+
     def test_main_file_wins_over_profiles_and_first_key_wins(self) -> None:
         write_project(
             self.root,
@@ -146,7 +168,7 @@ class JsonFilesTest(TemporaryFolderTest):
 class ParseCacheTest(TemporaryFolderTest):
     def test_hit_miss_and_save(self) -> None:
         path = str(self.root / "cache.json")
-        key = options_cache_key(True, 80)
+        key = options_cache_key(True, 80, 1)
         cache = ParseCache(path, key)
         record = {"package": "p", "imports": [], "classes": []}
         cache.put("A.java", "h1", record)  # type: ignore[arg-type]
@@ -154,11 +176,12 @@ class ParseCacheTest(TemporaryFolderTest):
         reloaded = ParseCache(path, key)
         self.assertEqual(reloaded.get("A.java", "h1"), record)
         self.assertIsNone(reloaded.get("A.java", "changed"))
-        self.assertIsNone(ParseCache(path, options_cache_key(False, 80)).get("A.java", "h1"))
+        self.assertIsNone(ParseCache(path, options_cache_key(False, 80, 1)).get("A.java", "h1"))
+        self.assertIsNone(ParseCache(path, options_cache_key(True, 80, 2)).get("A.java", "h1"))
 
     def test_other_format_version_is_ignored(self) -> None:
         path = self.root / "cache.json"
-        key = options_cache_key(True, 80)
+        key = options_cache_key(True, 80, 1)
         path.write_text(
             json.dumps({"_v": CACHE_FORMAT_VERSION - 1, "_opts": key, "files": {"A.java": {"h": "h", "r": {}}}})
         )

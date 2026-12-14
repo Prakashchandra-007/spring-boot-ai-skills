@@ -23,6 +23,10 @@ SKIPPED_FOLDERS = {
     "generated-sources",
     "dist",
 }
+# Inside a Java source folder (src/main/java/...) a folder is a package, and packages such as com.acme.build or
+# com.acme.out are ordinary code. There, only generated code is skipped.
+SKIPPED_PACKAGE_FOLDERS = {"generated", "generated-sources"}
+JAVA_SOURCE_FOLDER = re.compile(r"(^|/)src/[^/]+/java(/|$)")
 NON_CODE_JAVA_FILES = {"package-info.java", "module-info.java"}
 BUILD_FILES = ("pom.xml", "build.gradle", "build.gradle.kts")
 PROPERTIES_FILE = re.compile(r"(application|bootstrap).*\.(properties|ya?ml)$")
@@ -33,8 +37,9 @@ def find_java_files(root: str, include_tests: bool) -> List[str]:
     """Absolute paths of all .java files under ``root``, sorted, skipping build output and hidden folders."""
     found: List[str] = []
     for folder, subfolders, files in os.walk(root):
-        subfolders[:] = [name for name in subfolders if name not in SKIPPED_FOLDERS and not name.startswith(".")]
         relative_folder = os.path.relpath(folder, root).replace(os.sep, "/")
+        skipped = SKIPPED_PACKAGE_FOLDERS if JAVA_SOURCE_FOLDER.search(relative_folder) else SKIPPED_FOLDERS
+        subfolders[:] = [name for name in subfolders if name not in skipped and not name.startswith(".")]
         if not include_tests and _is_test_folder(relative_folder):
             continue
         found.extend(
@@ -189,14 +194,19 @@ def parse_simple_yaml(text: str) -> List[Tuple[str, str]]:
     """
     pairs = []
     parents: List[Tuple[int, str]] = []  # (indent, key) of the enclosing maps
+    block_indent: Optional[int] = None  # indent of a "key: |" line while its multi-line text is skipped
     for line in text.splitlines():
         stripped = line.strip()
+        indent = len(line) - len(line.lstrip())
+        if block_indent is not None:
+            if not stripped or indent > block_indent:
+                continue
+            block_indent = None
         if stripped == "---":
             parents = []
             continue
         if not stripped or stripped.startswith("#") or stripped.startswith("-"):
             continue
-        indent = len(line) - len(line.lstrip())
         match = re.match(r"\s*([\w.\-\[\]]+)\s*:\s*(.*)$", line)
         if not match:
             continue
@@ -204,8 +214,19 @@ def parse_simple_yaml(text: str) -> List[Tuple[str, str]]:
             parents.pop()
         key = ".".join([parent for _, parent in parents] + [match.group(1)])
         value = match.group(2).strip()
-        if value and not value.startswith(("|", ">")):
-            pairs.append((key, re.sub(r"\s+#.*$", "", value).strip().strip("'\"")))
+        if value.startswith(("|", ">")):
+            block_indent = indent
+        elif value:
+            pairs.append((key, _yaml_scalar(value)))
         else:
             parents.append((indent, match.group(1)))
     return pairs
+
+
+def _yaml_scalar(value: str) -> str:
+    """A one-line YAML value without quotes or a trailing comment (a ``#`` inside quotes is kept)."""
+    if value[:1] in "'\"":
+        closing = value.find(value[0], 1)
+        if closing > 0:
+            return value[1:closing]
+    return re.sub(r"\s+#.*$", "", value).strip().strip("'\"")

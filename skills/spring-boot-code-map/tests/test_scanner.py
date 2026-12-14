@@ -94,6 +94,8 @@ class ScanTest(unittest.TestCase):
             data = self.run_scan()
         self.assertEqual(list(data["classes"]), ["p.A"])
         self.assertIn("could not parse src/main/java/p/B.java: boom", stderr.getvalue())
+        # The failure is not cached: once the parser copes with the file, the next scan picks it up.
+        self.assertEqual(list(self.run_scan()["classes"]), ["p.A", "p.B"])
 
     def test_input_errors(self) -> None:
         with self.assertRaisesRegex(ScanError, "Not a folder"):

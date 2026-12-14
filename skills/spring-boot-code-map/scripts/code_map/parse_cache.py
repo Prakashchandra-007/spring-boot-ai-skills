@@ -45,6 +45,12 @@ class ParseCache:
         write_json(self._path, {"_v": CACHE_FORMAT_VERSION, "_opts": self._options_key, "files": self._current})
 
 
-def options_cache_key(include_snippets: bool, snippet_lines: int) -> str:
-    """Cache key for the options that change how a file is parsed."""
-    return json.dumps({"snippet_lines": snippet_lines, "snippets": include_snippets}, sort_keys=True)
+def options_cache_key(include_snippets: bool, snippet_lines: int, parser_version: int) -> str:
+    """Cache key for what changes how a file is parsed: the options and the parser version.
+
+    Including the parser version means an upgraded scanner re-parses every file once, instead of mixing
+    records from the old parser (for unchanged files) with records from the new one.
+    """
+    return json.dumps(
+        {"parser": parser_version, "snippet_lines": snippet_lines, "snippets": include_snippets}, sort_keys=True
+    )

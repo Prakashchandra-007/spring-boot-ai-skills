@@ -190,6 +190,13 @@ class PageTest(unittest.TestCase):
         page = render_page("<script>const D = /*__DATA__*/null;</script>", {"code": "</script><b>"})
         self.assertEqual(page, '<script>const D = {"code":"<\\/script><b>"};</script>')
 
+    def test_render_escapes_comment_openers(self) -> None:
+        data = {"code": 'String page = "<!-- x --><script>";'}
+        page = render_page("<script>const D = /*__DATA__*/null;</script>", data)
+        self.assertNotIn("<!--", page)
+        literal = page[len("<script>const D = ") : -len(";</script>")]
+        self.assertEqual(json.loads(literal), data)
+
     def test_render_needs_the_placeholder(self) -> None:
         with self.assertRaises(ValueError):
             render_page("<html></html>", {})
@@ -248,6 +255,18 @@ class CommandLineTest(unittest.TestCase):
         kept.write_text(json.dumps({first["id"]: "Changed."}), encoding="utf-8")
         self.describe("apply", "--file", str(kept))
         self.assertTrue(kept.exists(), "an answers file passed with --file is kept")
+
+    def test_unreadable_descriptions_are_never_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            shutil.copytree(self.root, root)
+            descriptions = root / ".project-map" / "descriptions.json"
+            conflicted = '<<<<<<< HEAD\n{"a": {"text": "x", "hash": "h"}}\n=======\n'
+            descriptions.write_text(conflicted, encoding="utf-8")
+            (root / ".project-map" / "answers.json").write_text('{"app": "An app."}', encoding="utf-8")
+            output = self.run_script(DESCRIBE_SCRIPT, "apply", str(root), check=False)
+            self.assertIn("is not valid JSON", output)
+            self.assertEqual(descriptions.read_text(encoding="utf-8"), conflicted)
 
     def test_endpoints(self) -> None:
         output = self.describe("endpoints")

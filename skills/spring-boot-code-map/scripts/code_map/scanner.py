@@ -26,8 +26,9 @@ from .project_files import build_module_of, find_java_files, is_excluded, load_s
 from .records import FileRecord
 from .spring_wiring import BeanRegistry, ValueResolver, collect_effective_annotations
 
-PARSER_VERSION = 6  # shown in data.json; bump when the scan output changes meaning
+PARSER_VERSION = 7  # shown in data.json; bump when the scan output changes meaning
 OUTPUT_FOLDER = ".project-map"
+EMPTY_FILE_RECORD: FileRecord = {"package": "", "imports": [], "classes": []}
 JAVAX_EE_PACKAGES = re.compile(r"javax\.(persistence|validation|servlet|annotation|transaction|inject)")
 
 
@@ -89,7 +90,7 @@ def scan(options: ScanOptions) -> Dict[str, Any]:
     os.makedirs(output_folder, exist_ok=True)
     cache = ParseCache(
         os.path.join(output_folder, "cache.json"),
-        options_cache_key(options.include_snippets, options.snippet_lines),
+        options_cache_key(options.include_snippets, options.snippet_lines, PARSER_VERSION),
     )
     model = build_model(root, parse_project(root, options, cache), options)
     output = build_output(model)
@@ -213,7 +214,10 @@ def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedP
         if record is None:
             record = _parse_safely(content, relative_path, parse_options)
             reparsed += 1
-        cache.put(relative_path, content_hash, record)
+        if record is not None:
+            cache.put(relative_path, content_hash, record)
+        else:
+            record = EMPTY_FILE_RECORD  # not cached, so the next scan tries this file again
         for class_record in record["classes"]:
             classes[class_record["fqcn"]] = ProjectClass(class_record, build_module_of(relative_path))
     cache.save()
@@ -228,13 +232,13 @@ def _read_bytes(path: str) -> Optional[bytes]:
         return None
 
 
-def _parse_safely(content: bytes, relative_path: str, options: ParseOptions) -> FileRecord:
-    """Parse one file; an unexpected error skips the file with a warning instead of stopping the scan."""
+def _parse_safely(content: bytes, relative_path: str, options: ParseOptions) -> Optional[FileRecord]:
+    """Parse one file; an unexpected error skips the file with a warning (returns None) instead of stopping the scan."""
     try:
         return parse_java_file(content.decode("utf-8", "replace").replace("\r\n", "\n"), relative_path, options)
     except Exception as error:  # one odd file must never stop the scan of a large codebase
         print(f"  ! could not parse {relative_path}: {error}", file=sys.stderr)
-        return {"package": "", "imports": [], "classes": []}
+        return None
 
 
 def assign_method_ids(index: ClassIndex) -> None:

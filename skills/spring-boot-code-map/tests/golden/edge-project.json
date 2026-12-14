@@ -1106,7 +1106,7 @@
      "orders-service": "name"
     },
     "namespace": "javax",
-    "parser": 6,
+    "parser": 7,
     "project": "edge-project",
     "properties": 5,
     "reparsed": 28,
@@ -4907,7 +4907,7 @@
      "orders-service": "name"
     },
     "namespace": "javax",
-    "parser": 6,
+    "parser": 7,
     "project": "edge-project",
     "properties": 5,
     "reparsed": 2,
