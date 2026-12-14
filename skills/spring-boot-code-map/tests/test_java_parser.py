@@ -124,9 +124,25 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(fields["repository"]["annotations"], ["Autowired"])
         self.assertFalse(fields["repository"]["is_static"])
 
-    def test_multi_declaration_keeps_last_name(self) -> None:
-        # Known limit: "int a, b;" is recorded once, as field b.
-        self.assertIn("b", [f["name"] for f in parse_class(SERVICE)["fields"]])
+    def test_one_declaration_of_several_fields(self) -> None:
+        fields = {f["name"]: f for f in parse_class(SERVICE)["fields"]}
+        self.assertEqual((fields["a"]["type"], fields["b"]["type"]), ("int", "int"))
+        record = parse_class(
+            'class A { static final String X = "x", Y = "y"; Map<String, Integer> m = new HashMap<String, Integer>(), n;'
+            " int c = f(1, 2), d[]; }"
+        )
+        fields = {f["name"]: (f["type"], f["constant_value"], f["is_static"]) for f in record["fields"]}
+        self.assertEqual(
+            fields,
+            {
+                "X": ("String", "x", True),
+                "Y": ("String", "y", True),
+                "m": ("Map<String, Integer>", None, False),
+                "n": ("Map<String, Integer>", None, False),
+                "c": ("int", None, False),
+                "d": ("int", None, False),
+            },
+        )
 
     def test_field_initialised_with_block_is_one_field(self) -> None:
         record = parse_class('class A { Map<String, Integer> m = new HashMap<>() {{ put("a", 1); }}; int x; }')
