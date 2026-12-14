@@ -134,6 +134,8 @@ class CallGraphBuilder:
         targets = self._route_to_implementations(
             target, target_class, call, caller, receiver if has_named_receiver else None
         )
+        # Methods of the class and of its superclasses run on the same object, so calling them bypasses the proxy.
+        own_object = self._index.superclass_chain(caller.project_class.fqcn) if receiver in (None, "this") else []
         edges = []
         for target_id, flags in targets:
             if target_id == caller.method.id and receiver is not None:
@@ -143,7 +145,7 @@ class CallGraphBuilder:
             already_linked.add(target_id)
             edge: Dict[str, Any] = {"to": target_id, "line": call["line"]}
             edge.update(flags)
-            if receiver in (None, "this") and target_id.split("#")[0] == caller.project_class.fqcn:
+            if target_id.split("#")[0] in own_object:
                 bypassed = sorted(self._effective_annotations.get(target_id, set()) & PROXY_ANNOTATIONS)
                 if bypassed:
                     edge["selfCall"] = bypassed  # same-class call: @Transactional & co. do not apply

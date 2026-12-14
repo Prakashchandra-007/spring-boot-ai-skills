@@ -179,6 +179,26 @@ class CallGraphTest(unittest.TestCase):
             [("p.StandardOrders#place(Long)", {"selfCall": ["Transactional"]})],
         )
 
+    def test_calls_to_inherited_proxied_methods_are_self_calls(self) -> None:
+        files = {
+            "src/main/java/p/Base.java": """
+                package p;
+                public abstract class Base { @Transactional public void save() { } }
+            """,
+            "src/main/java/p/Child.java": """
+                package p;
+                @Service public class Child extends Base {
+                    private Child other;
+                    public void run() { save(); }
+                    public void viaOther() { other.save(); }
+                }
+            """,
+        }
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", {"selfCall": ["Transactional"]})])
+        self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
+
     def test_outside_system_calls(self) -> None:
         with project_model(ORDERS) as model:
             methods = build_output(model).methods
