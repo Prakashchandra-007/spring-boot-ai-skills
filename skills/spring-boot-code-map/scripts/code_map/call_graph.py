@@ -149,7 +149,7 @@ class CallGraphBuilder:
         receiver = call["receiver"]
         on_call_result = "via" in call  # the object is whatever the earlier calls returned
         is_bare_call = receiver is None and not on_call_result
-        on_own_object = receiver in (None, "this") and not on_call_result
+        on_own_object = receiver in (None, "this", "super") and not on_call_result
         receiver_field = None if on_call_result or receiver in (None, "this", "super") else receiver
         target = self._index.find_method(target_class, call["method"], call["arg_count"])
         if target is None and is_bare_call and caller.project_class.outer_class_fqcn:
@@ -171,6 +171,7 @@ class CallGraphBuilder:
             edge: Dict[str, Any] = {"to": target_id, "line": call["line"]}
             edge.update(flags)
             if target_id.split("#")[0] in own_object:
+                caller.method.own_object_calls.add(target_id)
                 bypassed = sorted(self._effective_annotations(target_id) & PROXY_ANNOTATIONS)
                 if bypassed:
                     edge["selfCall"] = bypassed  # same-class call: @Transactional & co. do not apply

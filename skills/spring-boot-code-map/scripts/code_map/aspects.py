@@ -295,8 +295,9 @@ def apply_aspects(
     """Mark advice and advised methods in the output.
 
     Sets ``advises`` / ``advisesSample`` / ``adviceKind`` on advice methods and ``advisedBy`` on the
-    methods they wrap, and flags same-class calls to advised methods (``selfCall: aspect``) because
-    those bypass the proxy. Returns (advice count, advised method count, links).
+    methods they wrap. Calls to an advised method on the caller's own object (``save()``, ``this.save()``,
+    ``super.save()``, also of an inherited method) get ``selfCall: aspect``, because those bypass the proxy.
+    Returns (advice count, advised method count, links).
     """
     pointcuts, advice_list = find_aspects(index)
     matcher = PointcutMatcher(find_advice_targets(index, bean_names, bean_classes), pointcuts)
@@ -316,13 +317,9 @@ def apply_aspects(
     for method_id, advice_ids in advised_by.items():
         if method_id in methods:
             methods[method_id]["advisedBy"] = advice_ids
-    for method in methods.values():
-        for call in method["calls"]:
-            if (
-                call["to"] in advised_by
-                and call["to"].split("#")[0] == method["cls"]
-                and not call.get("via")
-                and not call.get("remote")
-            ):
-                call["selfCall"] = sorted(set(call.get("selfCall", [])) | {"aspect"})
+    for project_class in index.classes.values():
+        for project_method in project_class.methods:
+            for call in methods[project_method.id]["calls"]:
+                if call["to"] in advised_by and call["to"] in project_method.own_object_calls:
+                    call["selfCall"] = sorted(set(call.get("selfCall", [])) | {"aspect"})
     return len(advice_list), len(advised_by), links

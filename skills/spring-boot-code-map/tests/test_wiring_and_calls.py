@@ -212,6 +212,33 @@ class CallGraphTest(unittest.TestCase):
         self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", {"selfCall": ["Transactional"]})])
         self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
 
+    def test_super_and_inherited_calls_skip_the_proxy_and_aspects(self) -> None:
+        files = {
+            "src/main/java/p/Base.java": """
+                package p;
+                @Component public class Base { @Transactional public void save() { } }
+            """,
+            "src/main/java/p/Child.java": """
+                package p;
+                @Service public class Child extends Base {
+                    private Child other;
+                    public void run() { save(); }
+                    public void viaSuper() { super.save(); }
+                    public void viaOther() { other.save(); }
+                }
+            """,
+            "src/main/java/p/Audit.java": """
+                package p;
+                @Aspect @Component public class Audit { @Before("execution(* p.Base.save(..))") public void audit() { } }
+            """,
+        }
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        skipped = {"selfCall": ["Transactional", "aspect"]}
+        self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", skipped)])
+        self.assertEqual(calls_of(methods, "p.Child#viaSuper()"), [("p.Base#save()", skipped)])
+        self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
+
     def test_calls_on_call_results_follow_return_types(self) -> None:
         files = {
             "src/main/java/p/Order.java": """
