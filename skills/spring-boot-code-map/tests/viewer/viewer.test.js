@@ -218,3 +218,19 @@ test("automatic summaries read function names, including odd ones", async () => 
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("demo-shop: a short getter that is an API stays visible and searchable", async () => {
+  const {page, errors} = await openMap("demo-shop");
+  const getOrder = await page.evaluate(() =>
+    Object.values(window.__DATA__.methods).find(method => method.name === "getOrder" && method.endpoint).id);
+  await go(page, "#/c/" + encodeURIComponent(getOrder.split("#")[0]));
+  const mainCards = page.locator('#canvas .col.wide > .card[data-mid]');
+  assert.ok((await mainCards.evaluateAll(cards => cards.map(card => card.dataset.mid))).includes(getOrder),
+    "getOrder() is listed with the main functions, not folded away");
+
+  await page.fill("#q", "getorder");
+  const hits = await page.locator("#results div[data-href]").evaluateAll(items => items.map(item => item.textContent));
+  assert.ok(hits.some(hit => hit.includes("GET") && hit.includes("OrderController.getOrder()")), "search finds the API getter");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

@@ -1113,12 +1113,15 @@ function triggerText(trigger) {
   return trigger.kind === "scheduled" ? scheduleText(trigger) : trigger.detail;
 }
 
-// Getters, setters, equals/hashCode/toString and short constructors: folded away in the class view.
+// Getters, setters, equals/hashCode/toString and short constructors: folded away in the class view and
+// left out of search. A short getX() that is an API, a job or calls other code (getOrder(id) loading an
+// order) does real work, so it is not trivial.
 function isTrivial(method) {
   if (!method) return true;
   if (method.builtin) return false;
   const lines = (method.endLine || method.line) - method.line;
-  return (/^(get|set|is|has)[A-Z]/.test(method.name) && lines <= 3) ||
+  const doesWork = method.endpoint || method.trigger || (method.calls || []).length || (method.ext || []).length;
+  return (/^(get|set|is|has)[A-Z]/.test(method.name) && lines <= 3 && !doesWork) ||
     ["equals", "hashCode", "toString"].includes(method.name) ||
     (method.name === "<init>" && lines <= 6);
 }
