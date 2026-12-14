@@ -15,7 +15,7 @@ from code_map.aspects import PointcutMatcher, glob_pattern, split_operators, typ
 from code_map.cross_links import link_feign_clients, normalise_path
 from code_map.entry_points import EntryPointReader, feign_target
 from code_map.scanner import build_output
-from code_map.spring_wiring import BeanRegistry, ValueResolver, default_bean_name
+from code_map.spring_wiring import BeanRegistry, ValueResolver, bean_type_fqcn, default_bean_name
 
 ORDERS = {
     "src/main/resources/application.yml": "app:\n  topic: orders.v1\n",
@@ -143,6 +143,11 @@ class SpringWiringTest(unittest.TestCase):
                     (["p.ExpressOrders"], False),
                 )
             registry.load_actuator_beans(os.path.join(tmp, "missing.json"))  # warns, does not raise
+
+    def test_actuator_bean_types_of_nested_classes(self) -> None:
+        self.assertEqual(bean_type_fqcn("p.Config$SystemClock"), "p.Config.SystemClock")
+        self.assertEqual(bean_type_fqcn("p.Config$SystemClock$$SpringCGLIB$$0"), "p.Config.SystemClock")
+        self.assertEqual(bean_type_fqcn(None), "")
 
     def test_value_resolver(self) -> None:
         index = index_of(
