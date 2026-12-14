@@ -50,7 +50,20 @@ class ProjectMap:
             sys.exit("No scan found. Run scan.py first.")
         self.data: ScanData = data
         self.descriptions_path = os.path.join(self.folder, "descriptions.json")
-        self.descriptions: Descriptions = read_json(self.descriptions_path, {})
+        self.descriptions: Descriptions = _read_descriptions(self.descriptions_path)
+
+
+def _read_descriptions(path: str) -> Descriptions:
+    """The saved descriptions. Stops when the file exists but cannot be read, so ``apply`` never overwrites it.
+
+    The file is often kept in git, so a merge conflict or a hand edit can leave it as invalid JSON.
+    """
+    if not os.path.isfile(path):
+        return {}
+    descriptions = read_json(path)
+    if not isinstance(descriptions, dict):
+        sys.exit(f"Cannot read {path}: it is not valid JSON (a merge conflict?). Fix the file and run again.")
+    return descriptions
 
 
 def show_status(args: argparse.Namespace) -> None:

@@ -249,6 +249,18 @@ class CommandLineTest(unittest.TestCase):
         self.describe("apply", "--file", str(kept))
         self.assertTrue(kept.exists(), "an answers file passed with --file is kept")
 
+    def test_unreadable_descriptions_are_never_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            shutil.copytree(self.root, root)
+            descriptions = root / ".project-map" / "descriptions.json"
+            conflicted = '<<<<<<< HEAD\n{"a": {"text": "x", "hash": "h"}}\n=======\n'
+            descriptions.write_text(conflicted, encoding="utf-8")
+            (root / ".project-map" / "answers.json").write_text('{"app": "An app."}', encoding="utf-8")
+            output = self.run_script(DESCRIBE_SCRIPT, "apply", str(root), check=False)
+            self.assertIn("is not valid JSON", output)
+            self.assertEqual(descriptions.read_text(encoding="utf-8"), conflicted)
+
     def test_endpoints(self) -> None:
         output = self.describe("endpoints")
         self.assertIn("POST    /api/orders", output)
