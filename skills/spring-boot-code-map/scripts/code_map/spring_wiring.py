@@ -67,8 +67,12 @@ class ValueResolver:
         for fqcn, project_class in index.classes.items():
             for field_record in project_class.fields:
                 value = field_record["constant_value"]
-                if value is not None:
-                    self._constants[(fqcn, field_record["name"])] = value
+                if value is None:
+                    continue
+                self._constants[(fqcn, field_record["name"])] = value
+                if field_record["is_static"] or project_class.kind in ("interface", "annotation"):
+                    # Only real constants are matched by bare name from other classes: an instance field
+                    # elsewhere says nothing about a parameter or local variable with the same name.
                     self._constants_by_name.setdefault(field_record["name"], []).append(value)
 
     def resolve(self, expression: Optional[str], context: Optional[ProjectClass]) -> Optional[str]:

@@ -148,6 +148,8 @@ class SpringWiringTest(unittest.TestCase):
         index = index_of(
             'package p; public class Topics { public static final String A = "a-${env:dev}"; }',
             'package q; class Uses { static final String LOCAL = "local"; @Value("${queue}") String queue; }',
+            'package r; interface Names { String B = "b"; }',
+            'package r; class Holder { private String topic = "orders"; }',
         )
         values = ValueResolver(index, {"queue": "audit"})
         uses = index["q.Uses"]
@@ -156,6 +158,8 @@ class SpringWiringTest(unittest.TestCase):
         self.assertEqual(values.resolve("LOCAL", uses), "local")
         self.assertEqual(values.resolve("queue", uses), "audit")
         self.assertEqual(values.resolve("A", None), "a-dev")  # unique constant name
+        self.assertEqual(values.resolve("B", None), "b")  # interface fields are constants too
+        self.assertIsNone(values.resolve("topic", uses))  # an instance field in another class is not
         self.assertEqual(values.resolve('"${missing}"', uses), "${missing}")
         self.assertIsNone(values.resolve("Unknown.X", uses))
         self.assertIsNone(values.resolve("a + b", uses))
