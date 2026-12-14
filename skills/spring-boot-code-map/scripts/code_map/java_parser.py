@@ -499,68 +499,88 @@ def local_variable_types(body_code: str) -> Dict[str, str]:
     return types
 
 
+class _Body(NamedTuple):
+    """A method body in its two masked forms, with where it starts in the file."""
+
+    code: str
+    with_strings: str
+    offset: int
+    lines: LineIndex
+
+    def call(self, receiver: Optional[str], method: str, name_start: int, paren: int, keep_args: bool) -> RawCall:
+        """The call of ``method`` whose name starts at ``name_start`` and whose ``(`` is at ``paren``."""
+        arg_count, first_string = _argument_count_and_first_string(self.code, self.with_strings, paren)
+        call: RawCall = {
+            "receiver": receiver,
+            "method": method,
+            "arg_count": arg_count,
+            "line": self.lines.line_of(self.offset + name_start),
+            "first_string": first_string,
+        }
+        if keep_args:
+            call["args"] = _argument_texts(self.code, self.with_strings, paren)
+        return call
+
+
 def find_calls(body_code: str, body_with_strings: str, body_offset: int, lines: LineIndex) -> List[RawCall]:
-    """Every ``receiver.method(...)``, bare ``method(...)`` and ``Type::method`` in a body, ordered by line."""
-    calls: List[RawCall] = []
-    for match in CALL_WITH_RECEIVER.finditer(body_code):
-        paren = match.end() - 1
-        arg_count, first_string = _argument_count_and_first_string(body_code, body_with_strings, paren)
-        calls.append(
-            {
-                "receiver": match.group(1),
-                "method": match.group(2),
-                "arg_count": arg_count,
-                "line": lines.line_of(body_offset + match.start()),
-                "first_string": first_string,
-                "args": _argument_texts(body_code, body_with_strings, paren),
-            }
-        )
-    for match in BARE_CALL.finditer(body_code):
+    """Every call and ``Type::method`` reference in a body, ordered by line.
+
+    ``receiver.method(...)``, bare ``method(...)``, calls on a call result (``load(id).total()``) and
+    method references are found separately and merged.
+    """
+    body = _Body(body_code, body_with_strings, body_offset, lines)
+    calls = [*_calls_on_names(body), *_bare_calls(body), *_calls_on_call_results(body), *_method_references(body)]
+    calls.sort(key=lambda call: call["line"])
+    return calls
+
+
+def _calls_on_names(body: _Body) -> List[RawCall]:
+    """``orders.save(order)``, ``this.orders.save(order)``, ``Order.of(...)``."""
+    return [
+        body.call(match.group(1), match.group(2), match.start(), match.end() - 1, keep_args=True)
+        for match in CALL_WITH_RECEIVER.finditer(body.code)
+    ]
+
+
+def _bare_calls(body: _Body) -> List[RawCall]:
+    """``save(order)``: a method of the class itself (or of an outer class)."""
+    calls = []
+    for match in BARE_CALL.finditer(body.code):
         name = match.group(1)
-        if name in NOT_A_CALL or ENDS_WITH_NEW.search(body_code[max(0, match.start() - 8) : match.start()]):
+        if name in NOT_A_CALL or ENDS_WITH_NEW.search(body.code[max(0, match.start() - 8) : match.start()]):
             continue
-        arg_count, first_string = _argument_count_and_first_string(body_code, body_with_strings, match.end() - 1)
-        calls.append(
-            {
-                "receiver": None,
-                "method": name,
-                "arg_count": arg_count,
-                "line": lines.line_of(body_offset + match.start()),
-                "first_string": first_string,
-            }
-        )
-    for match in CALL_ON_CALL_RESULT.finditer(body_code):
-        chain = _call_chain(body_code, match.start())
+        calls.append(body.call(None, name, match.start(), match.end() - 1, keep_args=False))
+    return calls
+
+
+def _calls_on_call_results(body: _Body) -> List[RawCall]:
+    """``total()`` in ``orders.load(id).total()``, with the calls it is made on in ``via``."""
+    calls = []
+    for match in CALL_ON_CALL_RESULT.finditer(body.code):
+        chain = _call_chain(body.code, match.start())
         if chain is None:
             continue
         receiver, via = chain
-        paren = match.end() - 1
-        arg_count, first_string = _argument_count_and_first_string(body_code, body_with_strings, paren)
-        call: RawCall = {
-            "receiver": receiver,
-            "method": match.group(1),
-            "arg_count": arg_count,
-            "line": lines.line_of(body_offset + match.start(1)),
-            "first_string": first_string,
-            "args": _argument_texts(body_code, body_with_strings, paren),
-        }
+        call = body.call(receiver, match.group(1), match.start(1), match.end() - 1, keep_args=True)
         if via:
             call["via"] = via
         calls.append(call)
-    for match in METHOD_REFERENCE.finditer(body_code):
-        if match.group(2) == "new":
-            continue
-        calls.append(
-            {
-                "receiver": match.group(1),
-                "method": match.group(2),
-                "arg_count": -1,
-                "line": lines.line_of(body_offset + match.start()),
-                "first_string": None,
-            }
-        )
-    calls.sort(key=lambda call: call["line"])
     return calls
+
+
+def _method_references(body: _Body) -> List[RawCall]:
+    """``Order::total`` and ``this::check``; their arguments are unknown (``arg_count`` -1)."""
+    return [
+        {
+            "receiver": match.group(1),
+            "method": match.group(2),
+            "arg_count": -1,
+            "line": body.lines.line_of(body.offset + match.start()),
+            "first_string": None,
+        }
+        for match in METHOD_REFERENCE.finditer(body.code)
+        if match.group(2) != "new"
+    ]
 
 
 def _call_chain(code: str, close_paren: int) -> Optional[Tuple[Optional[str], List[ChainStep]]]:

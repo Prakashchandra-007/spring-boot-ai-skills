@@ -91,7 +91,11 @@ def split_operators(expression: str, operators: Tuple[str, ...]) -> List[str]:
             depth += 1
         elif char == ")":
             depth -= 1
-        operator = next((op for op in operators if expression.startswith(op, index)), None) if depth == 0 else None
+        operator = (
+            next((candidate for candidate in operators if expression.startswith(candidate, index)), None)
+            if depth == 0
+            else None
+        )
         if operator:
             parts.append(current)
             current = ""
@@ -106,6 +110,7 @@ def split_operators(expression: str, operators: Tuple[str, ...]) -> List[str]:
 def find_advice_targets(
     index: ClassIndex, bean_names: Dict[str, List[str]], bean_classes: Set[str]
 ) -> List[AdviceTarget]:
+    """Every method an aspect could wrap: the non-private, non-static methods of Spring beans, not constructors."""
     targets = []
     for fqcn, project_class in index.classes.items():
         if project_class.layer not in BEAN_LAYERS and fqcn not in bean_classes:
@@ -221,17 +226,19 @@ class PointcutMatcher:
                 annotation = parameter_types[annotation]  # @annotation(tracked) bound to a Tracked parameter
             annotation = simple_type_name(annotation)
             if kind == "@annotation":
-                return {t.method_id for t in self._targets if annotation in t.method_annotations}
-            return {t.method_id for t in self._targets if annotation in t.class_annotations}
+                return {target.method_id for target in self._targets if annotation in target.method_annotations}
+            return {target.method_id for target in self._targets if annotation in target.class_annotations}
         if kind == "bean":
             pattern = glob_pattern(inner)
-            return {t.method_id for t in self._targets if any(pattern.match(name) for name in t.bean_names)}
+            return {
+                target.method_id for target in self._targets if any(pattern.match(name) for name in target.bean_names)
+            }
         if kind == "within":
             pattern = type_pattern(inner)
             return {
-                t.method_id
-                for t in self._targets
-                if pattern.match(t.class_fqcn) or pattern.match(t.class_fqcn.split(".")[-1])
+                target.method_id
+                for target in self._targets
+                if pattern.match(target.class_fqcn) or pattern.match(target.class_fqcn.split(".")[-1])
             }
         return self._execution(inner)
 
@@ -256,14 +263,14 @@ class PointcutMatcher:
         for type_names, class_targets in self._targets_by_class:
             if not any(type_regex.match(name) or type_regex.match(simple) for name, simple in type_names):
                 continue
-            for t in class_targets:
-                name_matched = name_matches.get(t.method_name)
+            for target in class_targets:
+                name_matched = name_matches.get(target.method_name)
                 if name_matched is None:
-                    name_matched = name_matches[t.method_name] = name_regex.match(t.method_name) is not None
-                if not name_matched or not required_annotations <= t.method_annotations:
+                    name_matched = name_matches[target.method_name] = name_regex.match(target.method_name) is not None
+                if not name_matched or not required_annotations <= target.method_annotations:
                     continue
-                if not public_only or "public" in t.modifiers or "default" in t.modifiers:
-                    matched.add(t.method_id)
+                if not public_only or "public" in target.modifiers or "default" in target.modifiers:
+                    matched.add(target.method_id)
         return matched
 
 
