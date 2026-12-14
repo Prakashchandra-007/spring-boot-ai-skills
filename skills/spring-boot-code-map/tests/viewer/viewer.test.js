@@ -251,3 +251,54 @@ test("demo-shop: opening a folded getter or constructor shows it", async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+// Every arrow must join two cards that are drawn exactly once and can be seen.
+async function brokenArrows(page) {
+  return page.evaluate(() => [...document.querySelectorAll("#canvas path.e")].flatMap(path => [path.dataset.a, path.dataset.b]
+    .filter(key => {
+      const cards = document.querySelectorAll(`#canvas [data-node="${key}"]`);
+      return cards.length !== 1 || !cards[0].getClientRects().length;
+    })
+    .map(key => location.hash + " -> " + key)));
+}
+
+for (const name of ["demo-shop", "edge-project", "two-way"]) {
+  test(`${name}: every arrow joins two visible cards`, async () => {
+    const {page, errors} = await openMap(name);
+    const routes = await page.evaluate(() => [
+      "#/",
+      ...DATA.modules.map(module => moduleHref(module.id)),
+      ...Object.values(METHODS).filter(method => !method.builtin).map(method => methodHref(method.id))
+    ]);
+    const broken = [];
+    for (const route of routes) {
+      await go(page, route);
+      broken.push(...await brokenArrows(page));
+    }
+    assert.deepEqual(broken, []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}
+
+test("two-way: a module that calls back is drawn on both sides with its own arrows", async () => {
+  const {page, errors} = await openMap("two-way");
+  await go(page, "#/m/orders");
+  const callers = page.locator(".col").filter({hasText: "Called from other modules"}).locator(".card[data-ghost]");
+  const called = page.locator(".col").filter({hasText: "Uses from other modules"}).locator(".card[data-ghost]");
+  assert.deepEqual(await callers.evaluateAll(cards => cards.map(card => card.dataset.cid)), ["com.two.billing.BillingService"]);
+  assert.deepEqual(await called.evaluateAll(cards => cards.map(card => card.dataset.cid)), ["com.two.billing.BillingService"]);
+  // BillingService -> OrderService arrives from the left; OrderService -> BillingService leaves to the right.
+  const arrows = await page.evaluate(() => [...document.querySelectorAll("#canvas path.e")].map(path => {
+    const card = key => document.querySelector(`[data-node="${key}"]`);
+    const side = key => card(key).closest(".col").querySelector("h3").textContent;
+    return side(path.dataset.a) + " -> " + side(path.dataset.b);
+  }).sort());
+  assert.deepEqual(arrows, [
+    "Business logic -> Uses from other modules",
+    "Called from other modules -> Business logic",
+    "Entry points -> Business logic"
+  ]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});

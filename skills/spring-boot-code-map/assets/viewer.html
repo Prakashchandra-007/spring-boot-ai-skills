@@ -1545,23 +1545,31 @@ function renderModule(moduleId, selectedClassId) {
     (classUses[cls.id] || []).forEach(id => { if (!ownIds.has(id)) callsOutside.add(id); });
     (classUsedBy[cls.id] || []).forEach(id => { if (!ownIds.has(id)) calledFromOutside.add(id); });
   });
-  const ghostCards = ids => {
-    const all = [...ids];
-    const more = all.length > GHOSTS_PER_SIDE
-      ? `<div class="more">+ ${all.length - GHOSTS_PER_SIDE} more (see side panel of each class)</div>` : "";
-    return all.slice(0, GHOSTS_PER_SIDE).map(id => classCard(id, "m", {ghost: true})).join("") + more;
+  // A class of another module can both call this module and be called by it, so it may be drawn on both
+  // sides; each side has its own node key ("in" on the left, "out" on the right) and its own arrows.
+  const leftGhosts = [...calledFromOutside].slice(0, GHOSTS_PER_SIDE);
+  const rightGhosts = new Set([...callsOutside].slice(0, GHOSTS_PER_SIDE));
+  const ghostCards = (ids, side) => {
+    const more = ids.size > GHOSTS_PER_SIDE
+      ? `<div class="more">+ ${ids.size - GHOSTS_PER_SIDE} more (see side panel of each class)</div>` : "";
+    return [...ids].slice(0, GHOSTS_PER_SIDE).map(id => classCard(id, side, {ghost: true})).join("") + more;
   };
 
-  const shown = new Set([...ownIds, ...[...calledFromOutside].slice(0, GHOSTS_PER_SIDE), ...[...callsOutside].slice(0, GHOSTS_PER_SIDE)]);
   const edges = [];
-  for (const from of shown) {
+  for (const from of ownIds) {
     for (const to of classUses[from] || []) {
-      if (shown.has(to) && (ownIds.has(from) || ownIds.has(to))) edges.push({a: nodeKey(from, "m"), b: nodeKey(to, "m")});
+      if (ownIds.has(to)) edges.push({a: nodeKey(from, "m"), b: nodeKey(to, "m")});
+      else if (rightGhosts.has(to)) edges.push({a: nodeKey(from, "m"), b: nodeKey(to, "out")});
     }
   }
-  const canvas = column("Called from other modules", "", ghostCards(calledFromOutside)) +
+  for (const from of leftGhosts) {
+    for (const to of classUses[from] || []) {
+      if (ownIds.has(to)) edges.push({a: nodeKey(from, "in"), b: nodeKey(to, "m")});
+    }
+  }
+  const canvas = column("Called from other modules", "", ghostCards(calledFromOutside, "in")) +
     COLUMNS.map(col => column(col.title, col.hint, cardsByColumn[col.id].join(""))).join("") +
-    column("Uses from other modules", "", ghostCards(callsOutside));
+    column("Uses from other modules", "", ghostCards(callsOutside, "out"));
   state.selectedNode = selectedClassId ? nodeKey(selectedClassId, "m") : null;
   showPage({
     canvas,
