@@ -204,6 +204,7 @@ def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedP
     if not relative_paths:
         raise ScanError("No .java files found under " + root)
     classes: Dict[str, ProjectClass] = {}
+    duplicates: List[Tuple[str, str, str]] = []  # (fqcn, file kept out of the map, file shown)
     reparsed = 0
     for relative_path in relative_paths:
         content = _read_bytes(os.path.join(root, relative_path))
@@ -219,9 +220,25 @@ def parse_project(root: str, options: ScanOptions, cache: ParseCache) -> ParsedP
         else:
             record = EMPTY_FILE_RECORD  # not cached, so the next scan tries this file again
         for class_record in record["classes"]:
+            earlier = classes.get(class_record["fqcn"])
+            if earlier is not None and earlier.record["file"] != relative_path:
+                duplicates.append((class_record["fqcn"], earlier.record["file"], relative_path))
             classes[class_record["fqcn"]] = ProjectClass(class_record, build_module_of(relative_path))
     cache.save()
+    if duplicates:
+        _warn_about_duplicates(duplicates)
     return ParsedProject(relative_paths, classes, reparsed)
+
+
+def _warn_about_duplicates(duplicates: List[Tuple[str, str, str]]) -> None:
+    """Say which classes share a full name: the map has one entry per name, so only the last file is shown."""
+    fqcn, hidden, shown = duplicates[0]
+    print(
+        f"  ! {len(duplicates)} class(es) have the same full name as a class in another file; the map shows only "
+        f"one of each. For example {fqcn} in {shown} hides the one in {hidden}. "
+        "Use --exclude to choose which files to scan.",
+        file=sys.stderr,
+    )
 
 
 def _read_bytes(path: str) -> Optional[bytes]:
