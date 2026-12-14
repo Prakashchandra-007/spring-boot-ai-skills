@@ -13,7 +13,7 @@ from support import index_of, project_model
 from code_map import aspects
 from code_map.aspects import PointcutMatcher, glob_pattern, split_operators, type_pattern
 from code_map.cross_links import link_feign_clients, normalise_path
-from code_map.entry_points import EntryPointReader, feign_target
+from code_map.entry_points import EntryPointReader, feign_service_name, feign_target
 from code_map.scanner import build_output
 from code_map.spring_wiring import BeanRegistry, ValueResolver, bean_type_fqcn, default_bean_name
 
@@ -395,8 +395,19 @@ class EntryPointTest(unittest.TestCase):
             "package p; interface N {}",
         )
         self.assertEqual(feign_target(index["p.B"]), "${billing.url}")
+        self.assertEqual(
+            feign_target(index["p.B"], ValueResolver(index, {"billing.url": "http://billing"})), "http://billing"
+        )
         self.assertEqual(feign_target(index["p.S"]), "stock")
         self.assertIsNone(feign_target(index["p.N"]))
+        self.assertEqual(
+            [feign_service_name(index[name]) for name in ("p.B", "p.S", "p.N")], ["billing", "stock", None]
+        )
+
+    def test_feign_service_name_without_a_name(self) -> None:
+        index = index_of('package p; @FeignClient(url = "http://x") interface U {}')
+        self.assertEqual(feign_service_name(index["p.U"]), "")
+        self.assertEqual(feign_target(index["p.U"]), "http://x")
 
 
 class CrossLinkTest(unittest.TestCase):
@@ -416,6 +427,20 @@ class CrossLinkTest(unittest.TestCase):
             "F#call": {"cls": "F", "outbound": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 9},
         }
         self.assertEqual(link_feign_clients(classes, methods), 1)
+        self.assertEqual(methods["F#call"]["calls"], [{"to": "C#create", "line": 9, "remote": True}])
+
+    def test_feign_client_with_a_url_still_prefers_its_named_service(self) -> None:
+        classes = {
+            "C": {"group": "billing"},
+            "O": {"group": "other"},
+            "F": {"group": "orders", "feign": "http://billing.internal"},
+        }
+        methods: Dict[str, Any] = {
+            "O#create": {"cls": "O", "endpoint": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 1},
+            "C#create": {"cls": "C", "endpoint": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 1},
+            "F#call": {"cls": "F", "outbound": {"verb": "POST", "path": "/invoices/{id}"}, "calls": [], "line": 9},
+        }
+        self.assertEqual(link_feign_clients(classes, methods, {"F": "billing"}), 1)
         self.assertEqual(methods["F#call"]["calls"], [{"to": "C#create", "line": 9, "remote": True}])
 
     def test_event_reaches_listeners_of_superclass(self) -> None:

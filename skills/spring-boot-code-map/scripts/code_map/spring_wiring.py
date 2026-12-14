@@ -114,6 +114,10 @@ class ValueResolver:
                 value = first_string_argument(field_record["annotation_args"]["Value"])
         return value
 
+    def fill_placeholders(self, text: str) -> str:
+        """``text`` with its ``${key}`` / ``${key:default}`` placeholders filled from the properties when possible."""
+        return self._fill_placeholders(text, 0)
+
     def _fill_placeholders(self, text: str, depth: int) -> str:
         """``text`` with each ``${key}`` / ``${key:default}`` replaced from the properties when possible.
 

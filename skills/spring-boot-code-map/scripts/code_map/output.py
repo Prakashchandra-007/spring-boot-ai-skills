@@ -8,13 +8,15 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from .class_index import ClassIndex
-from .entry_points import EntryPointReader, feign_target
+from .entry_points import EntryPointReader
 from .model import ProjectClass, ProjectMethod
 from .spring_wiring import BeanRegistry
 
 
-def class_entry(project_class: ProjectClass, index: ClassIndex, beans: BeanRegistry) -> Dict[str, Any]:
-    """The ``classes`` entry of data.json for one class."""
+def class_entry(
+    project_class: ProjectClass, index: ClassIndex, beans: BeanRegistry, feign: Optional[str]
+) -> Dict[str, Any]:
+    """The ``classes`` entry of data.json for one class; ``feign`` is what a Feign client calls (``feign_target``)."""
     record = project_class.record
     fqcn = project_class.fqcn
     return {
@@ -39,7 +41,7 @@ def class_entry(project_class: ProjectClass, index: ClassIndex, beans: BeanRegis
         ],
         "methods": [method.id for method in project_class.methods],
         "hash": record["hash"],
-        "feign": feign_target(project_class),
+        "feign": feign,
         "createdBy": beans.created_by.get(fqcn, []),
         "primary": fqcn in beans.primary,
     }

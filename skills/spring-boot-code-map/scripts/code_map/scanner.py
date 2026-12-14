@@ -14,7 +14,7 @@ from . import aspects, cross_links
 from .call_graph import CallGraphBuilder
 from .changes import compare_with_previous, update_history
 from .class_index import ClassIndex
-from .entry_points import EntryPointReader, feign_target
+from .entry_points import EntryPointReader, feign_service_name, feign_target
 from .java_parser import ParseOptions, parse_java_file
 from .json_files import read_json, write_json
 from .layers import assign_layers, promote_bean_classes
@@ -146,7 +146,7 @@ def build_output(model: ProjectModel) -> LinkedOutput:
     classes, methods = _output_entries(model.index, model.beans, EntryPointReader(model.values))
     listeners = cross_links.find_listeners(model.index, model.values)
     links = {
-        "feign": cross_links.link_feign_clients(classes, methods),
+        "feign": cross_links.link_feign_clients(classes, methods, _feign_service_names(model.index)),
         "messaging": cross_links.link_messages_to_listeners(methods, listeners, model.index),
     }
     advice_count, advised_count, links["aspects"] = aspects.apply_aspects(
@@ -290,11 +290,17 @@ def _output_entries(
     classes: Dict[str, Any] = {}
     methods: Dict[str, Any] = {}
     for fqcn, project_class in index.classes.items():
-        classes[fqcn] = class_entry(project_class, index, beans)
-        feign = feign_target(project_class)
+        feign = feign_target(project_class, entry_points.values)
+        classes[fqcn] = class_entry(project_class, index, beans, feign)
         for method in project_class.methods:
             methods[method.id] = method_entry(project_class, method, entry_points, feign)
     return classes, methods
+
+
+def _feign_service_names(index: ClassIndex) -> Dict[str, str]:
+    """Class id -> service name, for every Feign client interface."""
+    names = {fqcn: feign_service_name(project_class) for fqcn, project_class in index.classes.items()}
+    return {fqcn: name for fqcn, name in names.items() if name}
 
 
 def _add_builtin_methods(builtins: Dict[str, Dict[str, Any]], classes: Dict[str, Any], methods: Dict[str, Any]) -> None:
