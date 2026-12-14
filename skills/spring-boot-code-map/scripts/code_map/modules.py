@@ -101,8 +101,13 @@ def _top_level_stem(project_class: ProjectClass) -> str:
     return name_stem((outer or project_class.simple_name).split(".")[0])
 
 
+def is_in_package(package: str, base: str) -> bool:
+    """True when ``package`` is ``base`` or below it (``com.acme.shopping`` is not below ``com.acme.shop``)."""
+    return package == base or package.startswith(base + ".")
+
+
 def _package_below(package: str, base: str) -> str:
-    return package[len(base) :].lstrip(".") if package.startswith(base) else package
+    return package[len(base) :].lstrip(".") if base and is_in_package(package, base) else package
 
 
 def base_packages(classes: List[ProjectClass], build_modules: List[str], forced: Optional[str]) -> Dict[str, str]:
@@ -176,7 +181,7 @@ def _package_mode_segment(project_class: ProjectClass, base: str) -> str:
     package = project_class.package
     if not base:
         below = package
-    elif package.startswith(base):
+    elif is_in_package(package, base):
         below = package[len(base) :].lstrip(".")
     else:
         below = ""  # outside the base package: treated as core
