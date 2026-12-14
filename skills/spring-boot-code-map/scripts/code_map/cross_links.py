@@ -7,7 +7,7 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from .class_index import ClassIndex
-from .entry_points import listened_event_types
+from .entry_points import PATH_SEPARATOR, listened_event_types
 from .java_source import argument_expressions
 from .spring_wiring import ValueResolver
 
@@ -43,9 +43,10 @@ def link_feign_clients(classes: OutputClasses, methods: OutputMethods) -> int:
     the longest controller path the client path ends with. Returns the number of links added.
     """
     endpoints = [
-        _Endpoint(method["cls"], method["endpoint"]["verb"], normalise_path(method["endpoint"]["path"]), method_id)
+        _Endpoint(method["cls"], method["endpoint"]["verb"], normalise_path(path), method_id)
         for method_id, method in methods.items()
         if method.get("endpoint")
+        for path in method["endpoint"]["path"].split(PATH_SEPARATOR)
     ]
     linked = 0
     for method_id, method in methods.items():
@@ -68,7 +69,7 @@ def _best_endpoint(
         for endpoint in same_verb
         if service_name and _build_module_is(classes[endpoint.class_id]["group"], service_name)
     ]
-    client_path = normalise_path(outbound["path"])
+    client_path = normalise_path(outbound["path"].split(PATH_SEPARATOR)[0])  # a client mapped twice calls the first
     best = None
     for endpoint in in_named_service or same_verb:
         if endpoint.path == client_path:

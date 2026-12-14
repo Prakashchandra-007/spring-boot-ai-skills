@@ -10,6 +10,7 @@ from code_map.java_source import (
     argument_expressions,
     clean_javadoc,
     find_closing_bracket,
+    first_paren_outside_annotations,
     first_string_argument,
     mask_source,
     named_argument,
@@ -105,6 +106,10 @@ class AnnotationTest(unittest.TestCase):
     def test_remove_annotations_keeps_the_rest(self) -> None:
         self.assertEqual(" ".join(remove_annotations("@A @B(x = f(1)) public void run()").split()), "public void run()")
         self.assertIn("@interface", remove_annotations("public @interface Tracked"))
+
+    def test_first_paren_outside_annotations(self) -> None:
+        self.assertEqual(first_paren_outside_annotations('@A("x") @B Foo get(@P("id") int id)'), 18)
+        self.assertEqual(first_paren_outside_annotations("@A(1) int count"), -1)
 
 
 class TypeAndDocTest(unittest.TestCase):

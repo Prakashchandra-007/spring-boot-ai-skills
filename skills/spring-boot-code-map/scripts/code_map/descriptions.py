@@ -142,6 +142,7 @@ def description_targets(data: ScanData, scope: str) -> List[Target]:
 
 
 def progress(data: ScanData, descriptions: Descriptions, scope: str) -> Progress:
+    """Which items in ``scope`` still need a description (missing) or a new one (their code changed)."""
     missing, outdated, done = [], [], 0
     for target in description_targets(data, scope):
         written = descriptions.get(target.id)
@@ -207,7 +208,9 @@ def _class_item(data: ScanData, class_id: str) -> Dict[str, Any]:
         "extends": cls.get("extends"),
         "implements": cls.get("implements"),
         "fields": [f"{field['type']} {field['name']}" for field in cls["fields"]][:40],
-        "functions": [data["methods"][m]["name"] for m in cls["methods"] if m in data["methods"]][:60],
+        "functions": [
+            data["methods"][method_id]["name"] for method_id in cls["methods"] if method_id in data["methods"]
+        ][:60],
         "file": cls["file"],
     }
 

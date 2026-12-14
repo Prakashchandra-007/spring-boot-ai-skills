@@ -14,6 +14,7 @@ from .spring_wiring import BeanRegistry
 
 
 def class_entry(project_class: ProjectClass, index: ClassIndex, beans: BeanRegistry) -> Dict[str, Any]:
+    """The ``classes`` entry of data.json for one class."""
     record = project_class.record
     fqcn = project_class.fqcn
     return {
@@ -47,6 +48,7 @@ def class_entry(project_class: ProjectClass, index: ClassIndex, beans: BeanRegis
 def method_entry(
     project_class: ProjectClass, method: ProjectMethod, entry_points: EntryPointReader, feign: Optional[str]
 ) -> Dict[str, Any]:
+    """The ``methods`` entry of data.json for one method; a Feign client method becomes an outside call."""
     record = method.record
     entry: Dict[str, Any] = {
         "id": method.id,

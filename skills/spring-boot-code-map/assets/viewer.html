@@ -1077,7 +1077,7 @@ function descriptionHtml(id) {
 // "cron = 0 0 2 * * *" -> "every day at 02:00"; "fixedRate = 60000" -> "every 1 minute(s)".
 function scheduleText(trigger) {
   if (!trigger) return "";
-  const fixed = trigger.detail.match(/^(fixedRate|fixedDelay)\s*=\s*(\d+)/);
+  const fixed = trigger.detail.match(/^(fixedRate|fixedDelay)(?:String)?\s*=\s*(\d+)$/);
   if (fixed) {
     const seconds = Number(fixed[2]) / 1000;
     const every = seconds % 3600 === 0 ? seconds / 3600 + " hour(s)"
@@ -1087,14 +1087,23 @@ function scheduleText(trigger) {
   }
   const cron = trigger.detail.match(/cron\s*=\s*(.+)/);
   if (!cron) return trigger.detail;
+  // Spring cron fields: second minute hour day-of-month month day-of-week.
   const fields = cron[1].trim().split(/\s+/);
-  if (fields.length === 6 && fields[3] === "*" && fields[4] === "*") {
-    const [, minute, hour, , , weekday] = fields;
-    const days = weekday === "*" || weekday === "?" ? "every day" : "on " + weekday;
-    if (/^\d+$/.test(minute) && /^\d+$/.test(hour)) return days + " at " + hour.padStart(2, "0") + ":" + minute.padStart(2, "0");
-    if (/^\d+$/.test(minute) && hour === "*") return "every hour at minute " + minute;
-    const step = minute.match(/^0?\/(\d+)$|^\*\/(\d+)$/);
-    if (step && hour === "*") return "every " + (step[1] || step[2]) + " minutes";
+  const isAny = field => field === "*" || field === "?";
+  const isNumber = field => /^\d+$/.test(field);
+  const stepOf = field => { const step = field.match(/^(?:0|\*)?\/(\d+)$/); return step && step[1]; };
+  if (fields.length === 6 && isAny(fields[3]) && fields[4] === "*") {
+    const [second, minute, hour, , , weekday] = fields;
+    const days = isAny(weekday) ? "every day" : "on " + weekday;
+    if (stepOf(second) && minute === "*" && hour === "*" && isAny(weekday)) return "every " + stepOf(second) + " seconds";
+    if (isNumber(second)) {
+      const atSecond = Number(second) ? ":" + second.padStart(2, "0") : "";
+      if (isNumber(minute) && isNumber(hour)) return days + " at " + hour.padStart(2, "0") + ":" + minute.padStart(2, "0") + atSecond;
+      if (!atSecond && hour === "*" && isAny(weekday)) {
+        if (isNumber(minute)) return "every hour at minute " + minute;
+        if (stepOf(minute)) return "every " + stepOf(minute) + " minutes";
+      }
+    }
   }
   return "cron " + cron[1];
 }

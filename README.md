@@ -246,7 +246,8 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 **Limits:**
 
 - Java only, not Kotlin or Groovy.
-- Calls chained on the result of another call (`repo.findById(id).orElseThrow()`) are not recorded, and only the first path of `@GetMapping({"/a", "/b"})` is used.
+- A call on the result of another call (`orders.load(id).total()`) is followed only while each call returns a project class: chains through `Optional`, collections, streams, other library types or inherited Spring Data methods (`repo.findById(id).orElseThrow()`) stop there.
+- `@RequestMapping(method = {GET, POST})` shows only the first verb. (Several paths, as in `@GetMapping({"/a", "/b"})`, are all shown.)
 - It is a fast text-based parser, not a compiler. It does not link reflection and `getBean(...)`, strategy maps or factories chosen at runtime, lambdas stored in variables, topic names built at runtime, pointcuts that use only `args` / `this` / `target`, or profile and `@ConditionalOn...` choices (unless you pass Actuator beans with `--beans`). When it can't decide between implementations, it shows all of them and says so instead of guessing.
 - Code shown in the page is capped at 80 lines per function (change it with `--snippet-lines`, or leave code out with `--no-snippets`).
 

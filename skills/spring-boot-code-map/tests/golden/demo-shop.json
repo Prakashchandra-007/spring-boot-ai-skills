@@ -1793,7 +1793,7 @@
      ".": "package"
     },
     "namespace": "javax",
-    "parser": 7,
+    "parser": 8,
     "project": "demo-shop",
     "properties": 3,
     "reparsed": 49,
@@ -2171,8 +2171,7 @@
      ],
      "annArgs": {},
      "anns": [
-      "PostMapping",
-      "RequestBody"
+      "PostMapping"
      ],
      "calls": [
       {
@@ -2357,8 +2356,7 @@
       "GetMapping": "\"/{sku}\""
      },
      "anns": [
-      "GetMapping",
-      "PathVariable"
+      "GetMapping"
      ],
      "calls": [
       {
@@ -2401,9 +2399,7 @@
       "RequestMapping": "value = \"/{sku}\", method = RequestMethod.PUT"
      },
      "anns": [
-      "RequestMapping",
-      "PathVariable",
-      "RequestParam"
+      "RequestMapping"
      ],
      "calls": [
       {
@@ -3211,14 +3207,12 @@
       "com.acme.shop.common.AuditAspect#logRequest(JoinPoint)"
      ],
      "annArgs": {
-      "PathVariable": "\"id\"",
       "PreAuthorize": "\"hasRole('CUSTOMER')\"",
       "PutMapping": "value = \"/{id}/cancel\""
      },
      "anns": [
       "PutMapping",
-      "PreAuthorize",
-      "PathVariable"
+      "PreAuthorize"
      ],
      "calls": [
       {
@@ -3261,8 +3255,7 @@
       "GetMapping": "\"/{id}\""
      },
      "anns": [
-      "GetMapping",
-      "PathVariable"
+      "GetMapping"
      ],
      "calls": [
       {
@@ -3307,9 +3300,7 @@
      ],
      "annArgs": {},
      "anns": [
-      "PostMapping",
-      "Valid",
-      "RequestBody"
+      "PostMapping"
      ],
      "calls": [
       {
@@ -4257,8 +4248,7 @@
      },
      "anns": [
       "PostMapping",
-      "PreAuthorize",
-      "PathVariable"
+      "PreAuthorize"
      ],
      "calls": [
       {
@@ -4301,8 +4291,7 @@
       "PostMapping": "\"/webhook\""
      },
      "anns": [
-      "PostMapping",
-      "RequestBody"
+      "PostMapping"
      ],
      "calls": [
       {

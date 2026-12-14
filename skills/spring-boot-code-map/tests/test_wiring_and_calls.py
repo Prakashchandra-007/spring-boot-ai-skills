@@ -161,9 +161,18 @@ class SpringWiringTest(unittest.TestCase):
         self.assertEqual(values.resolve("B", None), "b")  # interface fields are constants too
         self.assertIsNone(values.resolve("topic", uses))  # an instance field in another class is not
         self.assertEqual(values.resolve('"${missing}"', uses), "${missing}")
+        self.assertEqual(values.resolve('"${missing:${queue}}"', uses), "audit")  # nested default
+        self.assertEqual(values.resolve('"${missing:${other:x}}-${queue"', uses), "x-${queue")
         self.assertIsNone(values.resolve("Unknown.X", uses))
         self.assertIsNone(values.resolve("a + b", uses))
         self.assertIsNone(values.resolve(None, uses))
+
+    def test_placeholders_inside_property_values(self) -> None:
+        properties = {"env": "prod", "prod.url": "http://${host}:8080", "host": "shop", "loop": "${loop}"}
+        values = ValueResolver(index_of("package p; class A {}"), properties)
+        self.assertEqual(values.resolve('"${${env}.url}"', None), "http://shop:8080")
+        self.assertEqual(values.resolve('"${missing:http://h:1}"', None), "http://h:1")  # only the first : splits
+        self.assertEqual(values.resolve('"${loop}"', None), "${loop}")  # a cycle stops instead of recursing forever
 
 
 class CallGraphTest(unittest.TestCase):
@@ -202,6 +211,51 @@ class CallGraphTest(unittest.TestCase):
             methods = build_output(model).methods
         self.assertEqual(calls_of(methods, "p.Child#run()"), [("p.Base#save()", {"selfCall": ["Transactional"]})])
         self.assertEqual(calls_of(methods, "p.Child#viaOther()"), [("p.Base#save()", {})])
+
+    def test_calls_on_call_results_follow_return_types(self) -> None:
+        files = {
+            "src/main/java/p/Order.java": """
+                package p;
+                public class Order { public Total total() { return null; } public Optional<Order> copy() { return null; } }
+            """,
+            "src/main/java/p/Total.java": "package p;\npublic class Total { public long cents() { return 0; } }",
+            "src/main/java/p/Shop.java": """
+                package p;
+                @Service public class Shop {
+                    private OrderRepository repository;
+                    private WebClient web;
+                    public Order load(Long id) { return null; }
+                    public long price(Long id) { return load(id).total().cents(); }
+                    public void other(Long id) { repository.findById(id).orElseThrow(); new Order().total(); }
+                    public void remote() { web.get().uri("/x").retrieve(); }
+                    public void unknownStep(Order order) { order.copy().get().total(); }
+                    class Helper { long fromOuter(Long id) { return load(id).total().cents(); } }
+                }
+            """,
+            "src/main/java/p/OrderRepository.java": """
+                package p;
+                public interface OrderRepository extends JpaRepository<Order, Long> { }
+            """,
+        }
+        with project_model(files) as model:
+            methods = build_output(model).methods
+        self.assertEqual(
+            calls_of(methods, "p.Shop#price(Long)"),
+            [("p.Shop#load(Long)", {}), ("p.Order#total()", {}), ("p.Total#cents()", {})],
+        )
+        # The repository method is inherited from Spring Data, so what it returns is not known.
+        self.assertEqual(
+            calls_of(methods, "p.Shop#other(Long)"), [("p.OrderRepository#findById(*)", {}), ("p.Order#total()", {})]
+        )
+        # A chain on an outside client stays one outside call.
+        self.assertEqual([call["call"] for call in methods["p.Shop#remote()"]["ext"]], ["get"])
+        # A chain that starts with a bare call in a nested class can start in the outer class.
+        self.assertEqual(
+            calls_of(methods, "p.Shop.Helper#fromOuter(Long)"),
+            [("p.Shop#load(Long)", {}), ("p.Order#total()", {}), ("p.Total#cents()", {})],
+        )
+        # Optional<Order>.get() is not a project method, so the chain stops there.
+        self.assertEqual(calls_of(methods, "p.Shop#unknownStep(Order)"), [("p.Order#copy()", {})])
 
     def test_outside_system_calls(self) -> None:
         with project_model(ORDERS) as model:
@@ -252,17 +306,55 @@ class EntryPointTest(unittest.TestCase):
             methods["p.Listener#onPlaced(OrderPlaced)"]["trigger"], {"kind": "event", "detail": "OrderPlaced"}
         )
 
+    def test_schedule_values_are_resolved(self) -> None:
+        index = index_of(
+            """package p;
+            class Jobs {
+                static final String NIGHTLY = "0 0 2 * * *";
+                @Scheduled(cron = "${jobs.cleanup:0 0 3 * * *}") void cleanup() {}
+                @Scheduled(cron = NIGHTLY) void nightly() {}
+                @Scheduled(fixedRateString = "${jobs.rate}") void poll() {}
+                @Scheduled(fixedRate = 5, timeUnit = TimeUnit.SECONDS) void tick() {}
+                @Scheduled(initialDelay = 5) void other() {}
+            }"""
+        )
+        reader = EntryPointReader(ValueResolver(index, {"jobs.rate": "60000"}))
+        jobs = index["p.Jobs"]
+        details = [reader.trigger(jobs, method)["detail"] for method in jobs.methods]  # type: ignore[index]
+        self.assertEqual(
+            details,
+            [
+                "cron = 0 0 3 * * *",
+                "cron = 0 0 2 * * *",
+                "fixedRateString = 60000",
+                "fixedRate = 5, timeUnit = TimeUnit.SECONDS",
+                "initialDelay = 5",
+            ],
+        )
+
+    def test_endpoint_with_several_paths_lists_them_all(self) -> None:
+        index = index_of(
+            """package p;
+            @RestController @RequestMapping({"/v1", "/v2/"})
+            class C { @GetMapping({"/a", "b"}) void get() {} @PostMapping void post() {} }"""
+        )
+        reader = EntryPointReader(ValueResolver(index, {}))
+        owner = index["p.C"]
+        get, post = owner.methods
+        self.assertEqual(reader.endpoint(owner, get), {"verb": "GET", "path": "/v1/a, /v1/b, /v2/a, /v2/b"})
+        self.assertEqual(reader.endpoint(owner, post), {"verb": "POST", "path": "/v1, /v2"})
+
     def test_mapping_path_forms(self) -> None:
         index = index_of('package p; class C { static final String P = "/p"; }')
         reader = EntryPointReader(ValueResolver(index, {"prefix": "/api"}))
         owner = index["p.C"]
-        self.assertEqual(reader.mapping_path(owner, '"/a"'), "/a")
-        self.assertEqual(reader.mapping_path(owner, 'value = {"/a", "/b"}'), "/a")
-        self.assertEqual(reader.mapping_path(owner, 'path = "${prefix}/x", produces = "json"'), "/api/x")
-        self.assertEqual(reader.mapping_path(owner, "P"), "/p")
-        self.assertEqual(reader.mapping_path(owner, "UNKNOWN"), "UNKNOWN")
-        self.assertEqual(reader.mapping_path(owner, 'produces = "json"'), "")
-        self.assertEqual(reader.mapping_path(owner, ""), "")
+        self.assertEqual(reader.mapping_paths(owner, '"/a"'), ["/a"])
+        self.assertEqual(reader.mapping_paths(owner, 'value = {"/a", "/b"}'), ["/a", "/b"])
+        self.assertEqual(reader.mapping_paths(owner, 'path = "${prefix}/x", produces = "json"'), ["/api/x"])
+        self.assertEqual(reader.mapping_paths(owner, "P"), ["/p"])
+        self.assertEqual(reader.mapping_paths(owner, "UNKNOWN"), ["UNKNOWN"])
+        self.assertEqual(reader.mapping_paths(owner, 'produces = "json"'), [""])
+        self.assertEqual(reader.mapping_paths(owner, ""), [""])
 
     def test_feign_target(self) -> None:
         index = index_of(

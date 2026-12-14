@@ -39,7 +39,7 @@ PROXY_ANNOTATIONS = {
 }
 QUALIFIER_ANNOTATIONS = ("Qualifier", "Resource", "Named")
 MAX_POSSIBLE_IMPLEMENTATIONS = 6
-PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
+MAX_PLACEHOLDER_DEPTH = 8  # nesting / property-to-property hops followed before giving up (and against cycles)
 QUOTED_STRING = re.compile(r'"([^"]*)"')
 CONSTANT_REFERENCE = re.compile(r"(?:([A-Z][\w$.]*)\.)?([A-Za-z_$][\w$]*)")
 CGLIB_SUFFIX = re.compile(r"\$\$.*$")
@@ -84,7 +84,7 @@ class ValueResolver:
         value = literal.group(1) if literal else self._constant_value(expression, context)
         if value is None:
             return None
-        return PLACEHOLDER.sub(self._fill_placeholder, value)
+        return self._fill_placeholders(value, 0)
 
     def _constant_value(self, expression: str, context: Optional[ProjectClass]) -> Optional[str]:
         reference = CONSTANT_REFERENCE.fullmatch(expression)
@@ -114,12 +114,69 @@ class ValueResolver:
                 value = first_string_argument(field_record["annotation_args"]["Value"])
         return value
 
-    def _fill_placeholder(self, match: re.Match[str]) -> str:
-        key, has_default, default = match.group(1).partition(":")
-        value = self._properties.get(key.strip())
+    def _fill_placeholders(self, text: str, depth: int) -> str:
+        """``text`` with each ``${key}`` / ``${key:default}`` replaced from the properties when possible.
+
+        Placeholders may nest (``${a:${b:x}}``) and property values may contain placeholders of their own.
+        One that cannot be filled is kept as written.
+        """
+        if depth > MAX_PLACEHOLDER_DEPTH:
+            return text
+        pieces: List[str] = []
+        copied_up_to = 0
+        start = text.find("${")
+        while start >= 0:
+            end = _placeholder_end(text, start)
+            if end < 0:
+                break
+            pieces.append(text[copied_up_to:start])
+            pieces.append(self._fill_placeholder(text[start + 2 : end], text[start : end + 1], depth))
+            copied_up_to = end + 1
+            start = text.find("${", copied_up_to)
+        pieces.append(text[copied_up_to:])
+        return "".join(pieces)
+
+    def _fill_placeholder(self, inner: str, written: str, depth: int) -> str:
+        colon = _top_level_colon(inner)
+        key, has_default, default = (inner, False, "") if colon < 0 else (inner[:colon], True, inner[colon + 1 :])
+        value = self._properties.get(self._fill_placeholders(key, depth + 1).strip())
         if value is not None:
-            return str(value)
-        return default if has_default else match.group(0)
+            return self._fill_placeholders(value, depth + 1)
+        return self._fill_placeholders(default, depth + 1) if has_default else written
+
+
+def _top_level_colon(inner: str) -> int:
+    """Index of the ``:`` separating key and default in a placeholder's text, skipping nested ones; -1 if none."""
+    depth = 0
+    index = 0
+    while index < len(inner):
+        if inner.startswith("${", index):
+            depth += 1
+            index += 2
+            continue
+        if inner[index] == "}":
+            depth -= 1
+        elif inner[index] == ":" and depth == 0:
+            return index
+        index += 1
+    return -1
+
+
+def _placeholder_end(text: str, start: int) -> int:
+    """Index of the ``}`` closing the ``${`` at ``start`` (counting nested ``${...}``), or -1."""
+    depth = 0
+    index = start
+    while index < len(text):
+        if text.startswith("${", index):
+            depth += 1
+            index += 2
+            continue
+        if text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return -1
 
 
 class BeanRegistry:

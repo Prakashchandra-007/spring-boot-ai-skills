@@ -33,7 +33,7 @@ See the [main README](../../README.md) for screenshots, install and usage.
 
 `build.py` puts the scan data into `assets/viewer.html` and writes one self-contained file: plain JavaScript and CSS, no libraries, no network. The script is a small hash router (`#/m/<module>`, `#/c/<class>/<function>`, `#/t/<function>`, `#/endpoints`, `#/flows`, `#/changes`); each view renders cards into columns, the side panel and the breadcrumbs, and arrows are drawn afterwards in an SVG layer from the cards' positions. The header comment of the script lists the routes and the fields of `data.json` it reads.
 
-The parser is regex-based on purpose (no dependencies, never fails on unfamiliar code). Its known limits are pinned by tests: calls chained on a call result (`find(id).orElseThrow()`) are not recorded, and only the first path of `@GetMapping({"/a", "/b"})` is used.
+The parser is regex-based on purpose (no dependencies, never fails on unfamiliar code). Its known limits are pinned by tests: a call on a call result (`load(id).total()`) is followed only while each call returns a project class, so chains through `Optional`, collections or inherited Spring Data methods stop there, and `@RequestMapping(method = {GET, POST})` shows only the first verb.
 
 ## Development
 

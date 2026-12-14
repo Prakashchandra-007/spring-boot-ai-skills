@@ -1106,7 +1106,7 @@
      "orders-service": "package"
     },
     "namespace": "javax",
-    "parser": 7,
+    "parser": 8,
     "project": "edge-project",
     "properties": 5,
     "reparsed": 28,
@@ -1172,8 +1172,7 @@
       "PostMapping": "\"/{orderId}\""
      },
      "anns": [
-      "PostMapping",
-      "PathVariable"
+      "PostMapping"
      ],
      "calls": [
       {
@@ -1375,7 +1374,7 @@
      "doc": "",
      "endLine": 20,
      "endpoint": {
-      "path": "/billing/version",
+      "path": "/billing/version, /billing/v",
       "verb": "GET"
      },
      "ext": [],
@@ -1587,12 +1586,10 @@
     "com.edge.orders.client.BillingClient#createInvoice(Long)": {
      "abstract": true,
      "annArgs": {
-      "PathVariable": "\"orderId\"",
       "PostMapping": "\"/invoices/{orderId}\""
      },
      "anns": [
-      "PostMapping",
-      "PathVariable"
+      "PostMapping"
      ],
      "calls": [
       {
@@ -2159,7 +2156,7 @@
      "ret": "void",
      "snippet": "@Scheduled(cron = \"${app.cleanup.cron}\")\npublic void purgeOld() {\n    repo.deleteAll();\n    // ... (1 more lines)",
      "trigger": {
-      "detail": "cron = ${app.cleanup.cron}",
+      "detail": "cron = 0 0 3 * * *",
       "kind": "scheduled"
      }
     },
@@ -3424,7 +3421,12 @@
      "abstract": false,
      "annArgs": {},
      "anns": [],
-     "calls": [],
+     "calls": [
+      {
+       "line": 12,
+       "to": "com.edge.orders.support.Outer.Inner#lookup(String)"
+      }
+     ],
      "cls": "com.edge.orders.support.Outer",
      "ctor": false,
      "doc": "",
@@ -3530,12 +3532,8 @@
     },
     "com.edge.orders.web.OrderController#<init>(OrderService,OrderService)": {
      "abstract": false,
-     "annArgs": {
-      "Qualifier": "\"express\""
-     },
-     "anns": [
-      "Qualifier"
-     ],
+     "annArgs": {},
+     "anns": [],
      "calls": [],
      "cls": "com.edge.orders.web.OrderController",
      "ctor": true,
@@ -3570,8 +3568,7 @@
       "DeleteMapping": "\"/{id}\""
      },
      "anns": [
-      "DeleteMapping",
-      "PathVariable"
+      "DeleteMapping"
      ],
      "calls": [
       {
@@ -3609,8 +3606,7 @@
      "abstract": false,
      "annArgs": {},
      "anns": [
-      "PostMapping",
-      "RequestBody"
+      "PostMapping"
      ],
      "calls": [
       {
@@ -3650,8 +3646,7 @@
       "PostMapping": "path = \"/express\""
      },
      "anns": [
-      "PostMapping",
-      "RequestBody"
+      "PostMapping"
      ],
      "calls": [
       {
@@ -3688,12 +3683,10 @@
     "com.edge.orders.web.OrderController#get(Long)": {
      "abstract": false,
      "annArgs": {
-      "GetMapping": "\"/{id}\"",
-      "PathVariable": "\"id\""
+      "GetMapping": "\"/{id}\""
      },
      "anns": [
-      "GetMapping",
-      "PathVariable"
+      "GetMapping"
      ],
      "calls": [
       {
@@ -3730,12 +3723,10 @@
     "com.edge.orders.web.OrderController#search(String,int)": {
      "abstract": false,
      "annArgs": {
-      "RequestMapping": "value = \"/search\", method = RequestMethod.POST",
-      "RequestParam": "name = \"q\", required = false"
+      "RequestMapping": "value = \"/search\", method = RequestMethod.POST"
      },
      "anns": [
-      "RequestMapping",
-      "RequestParam"
+      "RequestMapping"
      ],
      "calls": [
       {

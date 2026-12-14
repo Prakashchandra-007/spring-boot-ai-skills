@@ -37,8 +37,9 @@ class ClassIndex:
     def resolve(self, type_text: Optional[str], context: Optional[ProjectClass]) -> Optional[str]:
         """The fqcn a type name refers to, as seen from ``context``; None when it is not a project class.
 
-        When several classes share the name, prefer in order: an explicit import, a wildcard import,
-        the same package, the same build module, then the first one found.
+        When several classes share the name, prefer in order: a type nested in ``context`` or its outer
+        classes, an explicit import, a wildcard import, the same package, the same build module, then
+        the first one found.
         """
         if not type_text:
             return None
@@ -61,6 +62,12 @@ class ClassIndex:
         lookup = self._candidate_lookups.get(name)
         if lookup is None:
             lookup = self._candidate_lookups[name] = _CandidateLookup(candidates, self.classes)
+        # A type nested in the class or in one of its outer classes hides every other type of that name.
+        scope: Optional[ProjectClass] = context
+        while scope is not None:
+            if scope.fqcn + "." + name in lookup.fqcns:
+                return scope.fqcn + "." + name
+            scope = self.get(scope.outer_class_fqcn)
         for imported in context.imports:
             if imported in lookup.fqcns:
                 return imported

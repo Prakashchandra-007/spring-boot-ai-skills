@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from typing import List, Optional, Tuple
 
 from support import java, parse_class
 
@@ -108,6 +109,14 @@ class TypeDeclarationTest(unittest.TestCase):
         )["classes"]
         self.assertEqual([c["name"] for c in classes], ["A"])
 
+    def test_annotation_arrays_before_the_class_keep_all_annotations(self) -> None:
+        record = parse_class('@RestController @RequestMapping({"/v1", "/v2"}) class A { }')
+        self.assertEqual(record["annotations"], [["RestController", ""], ["RequestMapping", '{"/v1", "/v2"}']])
+
+    def test_unclosed_parenthesis_before_a_class_ends_its_annotations(self) -> None:
+        record = parse_class('@Broken("x" @Keep class A { }')  # broken code: no crash, annotations after the "("
+        self.assertEqual(record["annotations"], [["Keep", ""]])
+
     def test_class_hash_changes_with_method_body(self) -> None:
         before = parse_class("class A { int f() { return 1; } }")
         after = parse_class("class A { int f() { return 2; } }")
@@ -169,8 +178,7 @@ class MethodTest(unittest.TestCase):
         place = self.methods["place"]
         self.assertEqual(place["return_type"], "Order")
         self.assertEqual(place["modifiers"], ["public"])
-        # Parameter annotations (@Valid) are currently listed with the method's own annotations.
-        self.assertEqual(place["annotations"], [["Transactional", ""], ["Valid", ""]])
+        self.assertEqual(place["annotations"], [["Transactional", ""]])  # @Valid belongs to a parameter
         self.assertEqual(place["doc"], "Places an order.")
         self.assertEqual([p["type"] for p in place["params"]], ["Long", "List<Item>", "String[]"])
         self.assertFalse(place["is_abstract"])
@@ -191,10 +199,26 @@ class MethodTest(unittest.TestCase):
 
     def test_calls_in_body(self) -> None:
         calls = [(c["receiver"], c["method"], c["arg_count"]) for c in self.methods["place"]["calls"]]
-        # Known limit: a call chained on a call result (findById(id).orElseThrow()) is not recorded.
         self.assertEqual(
-            calls, [("repository", "findById", 1), ("items", "forEach", 1), ("this", "check", -1), (None, "save", 2)]
+            calls,
+            [
+                ("repository", "findById", 1),
+                ("repository", "orElseThrow", 0),
+                ("items", "forEach", 1),
+                ("this", "check", -1),
+                (None, "save", 2),
+            ],
         )
+        chained = self.methods["place"]["calls"][1]
+        self.assertEqual(chained["via"], [{"method": "findById", "arg_count": 1}])
+
+    def test_annotations_with_parentheses_before_the_parameters(self) -> None:
+        record = parse_class(
+            'class A { @GetMapping("/x") @Timed(value = "t") Foo get(@PathVariable("id") Long id) {} }'
+        )
+        method = record["methods"][0]
+        self.assertEqual(method["annotations"], [["GetMapping", '"/x"'], ["Timed", 'value = "t"']])
+        self.assertEqual(method["params"], [{"type": "Long", "name": "id"}])
 
     def test_statements_are_not_methods(self) -> None:
         record = parse_class("class A { static { init(); } { other(); } int x = compute(); }")
@@ -220,6 +244,53 @@ class MethodTest(unittest.TestCase):
         self.assertNotIn("snippet", without["methods"][0])
         short = parse_java_file(source, "A.java", ParseOptions(snippet_lines=2))["classes"][0]
         self.assertEqual(short["methods"][0]["snippet"], "void f() {\n    a();\n    // ... (3 more lines)")
+
+
+class ChainedCallTest(unittest.TestCase):
+    @staticmethod
+    def chained(body: str) -> List[Tuple[Optional[str], str, List[str]]]:
+        """(receiver, method, methods it is called on the result of) for every call on a call result."""
+        code = "{ " + body + " }"
+        return [
+            (call["receiver"], call["method"], [step["method"] for step in call["via"]])
+            for call in find_calls(code, code, 0, LineIndex(code))
+            if "via" in call
+        ]
+
+    def test_chain_from_a_variable_or_this(self) -> None:
+        self.assertEqual(
+            self.chained("svc.load(id)\n    .toDto().name();"),
+            [("svc", "toDto", ["load"]), ("svc", "name", ["load", "toDto"])],
+        )
+        self.assertEqual(self.chained("this.repo.find().get();"), [("repo", "get", ["find"])])
+        self.assertEqual(self.chained("this.load().go();"), [("this", "go", ["load"])])
+        self.assertEqual(self.chained("super.load().go();"), [("super", "go", ["load"])])
+
+    def test_chain_from_a_bare_call(self) -> None:
+        self.assertEqual(self.chained("load(1).run();"), [(None, "run", ["load"])])
+        self.assertEqual(self.chained("f(x -> load(x).run());"), [(None, "run", ["load"])])
+        self.assertEqual(self.chained("a = b ? c().d() : e().f();"), [(None, "d", ["c"]), (None, "f", ["e"])])
+
+    def test_call_on_a_new_object_reads_like_a_static_call(self) -> None:
+        code = "{ new Cart<>(items).total(); new com.acme.Cart().total(); }"
+        calls = [
+            (call["receiver"], call["method"], "via" in call) for call in find_calls(code, code, 0, LineIndex(code))
+        ]
+        self.assertEqual(calls, [("Cart", "total", False), ("Cart", "total", False)])
+
+    def test_unknown_starts_are_skipped(self) -> None:
+        # A cast, a parenthesised expression, an array element, a qualified name, explicit type arguments
+        # and an unbalanced ")" in broken code.
+        for body in [
+            "((Foo) o).q();",
+            "return (a).b();",
+            "a[0].b().c();",
+            "x.y.z().w();",
+            "Foo.<T>of().x();",
+            "x).y();",
+        ]:
+            with self.subTest(body=body):
+                self.assertEqual(self.chained(body), [])
 
 
 class HelperTest(unittest.TestCase):

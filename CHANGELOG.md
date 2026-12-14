@@ -49,8 +49,23 @@
 - YAML values with `#` inside quotes were cut at the `#`, and `key: value` lines inside multi-line (`|`)
   text were read as configuration.
 - The map page escapes `<!--` in the embedded data, so code containing it cannot break the page's script.
+- Parameter annotations (`@PathVariable`, `@RequestBody`, `@Valid`, ...) were listed as annotations of the
+  method. (Parser version 8: the cache is rebuilt once.)
+- A class annotated with an array argument, such as `@MapperScan({"a", "b"})`, lost that annotation and every
+  one before it (often `@Configuration`), so it could be placed in the wrong layer and module.
+- A type name declared as a nested class in several classes (`Criteria` in generated `*Example` classes) could
+  resolve to another class's nested type instead of the one in the class itself.
+- `@GetMapping({"/a", "/b"})` showed only `/a`; every path is shown now, joined by ", ".
+- Nested placeholders such as `${a:${b:x}}` were cut at the first `}`, and properties whose value is itself a
+  placeholder were shown unresolved.
+- The map page ignored cron's seconds field, so `*/10 0 2 * * *` read "every day at 02:00".
+- `@Scheduled(cron = "${app.cron}")` showed the placeholder instead of its value, and
+  `@Scheduled(fixedRate = 5, timeUnit = TimeUnit.SECONDS)` was read as 5 milliseconds.
 
 ### Added
+- Calls made on the result of another call (`orders.load(id).total()`) are recorded and followed while each
+  call returns a project class. On macrozheng/mall this adds about 190 links, mostly
+  `example.createCriteria().andXxx(...)` in MyBatis services.
 - Unit tests, golden-output tests on the demo shop and a fixture project of parser edge cases, and a CI
   workflow running them on Python 3.8 and 3.13 with ruff and mypy.
 - A browser test of the map page (Playwright, run in CI): every view of two built maps, plus selection,
