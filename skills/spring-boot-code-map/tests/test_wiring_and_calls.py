@@ -472,6 +472,21 @@ class AspectTest(unittest.TestCase):
             {"p.svc.OrderService#audit()", "p.svc.OrderService#place()", "p.svc.OrderService#packagePrivate()"},
         )
 
+    def test_execution_with_dots_before_the_method_name_covers_sub_packages(self) -> None:
+        # Checked against AspectJ 1.9.22's own matcher: "p..*(..)" is every method in p and below it.
+        with project_model(self.FILES) as model:
+            targets = aspects.find_advice_targets(model.index, model.beans.names_of(), set())
+        matcher = PointcutMatcher(targets, {})
+        service = {"p.svc.OrderService#audit()", "p.svc.OrderService#place()", "p.svc.OrderService#packagePrivate()"}
+        self.assertEqual(matcher.matches("execution(* p..*(..))", "p.Timing", {}), service)
+        self.assertEqual(matcher.matches("execution(* p.svc..*(..))", "p.Timing", {}), service)
+        self.assertEqual(matcher.matches("execution(* p.svc.OrderService..*(..))", "p.Timing", {}), service)
+        self.assertEqual(
+            matcher.matches("execution(* p.svc..aud*(..))", "p.Timing", {}), {"p.svc.OrderService#audit()"}
+        )
+        self.assertEqual(matcher.matches("execution(* p.sv..*(..))", "p.Timing", {}), set())
+        self.assertEqual(matcher.matches("execution(* q..*(..))", "p.Timing", {}), set())
+
     def test_unknown_pointcut_matches_nothing(self) -> None:
         matcher = PointcutMatcher([], {})
         self.assertIsNone(matcher.matches("missing()", "p.A", {}))

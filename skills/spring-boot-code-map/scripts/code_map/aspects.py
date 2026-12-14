@@ -79,6 +79,18 @@ def type_pattern(pattern: str) -> re.Pattern[str]:
     return re.compile("^" + regex + "$")
 
 
+def type_or_below_pattern(pattern: str) -> re.Pattern[str]:
+    """``com.acme`` written as ``com.acme..`` before a method name: that type or package, or anything below it.
+
+    AspectJ reads ``execution(* com.acme..*(..))`` as every method of every type in ``com.acme`` and its
+    sub-packages, so ``..`` right before the method name works like ``..*`` on the type.
+    """
+    regex = type_pattern(pattern).pattern
+    if not regex.endswith("$"):
+        return re.compile(r".*")
+    return re.compile(regex[:-1] + r"(?:\..+)?$")
+
+
 def split_operators(expression: str, operators: Tuple[str, ...]) -> List[str]:
     """Split a pointcut expression on operators that are outside parentheses."""
     parts: List[str] = []
@@ -251,11 +263,14 @@ class PointcutMatcher:
         # execution(@Audited * *(..)) only matches methods carrying that annotation.
         required_annotations = {simple_type_name(word[1:]) for word in prefix_words if word.startswith("@")}
         declaring = method_pattern.group(2)
-        if "." in declaring.replace("..", "\x00"):
+        if "." in declaring:
             type_part, name_part = declaring.rsplit(".", 1)
         else:
             type_part, name_part = "*", declaring
-        type_regex, name_regex = type_pattern(type_part), glob_pattern(name_part)
+        # In "com.acme..*(..)" the ".." stands right before the method name.
+        below = type_part.endswith(".")
+        type_regex = type_or_below_pattern(type_part[:-1]) if below else type_pattern(type_part)
+        name_regex = glob_pattern(name_part)
         public_only = "public" in prefix_words
 
         name_matches: Dict[str, bool] = {}  # many methods share a name: match each name once
