@@ -1374,7 +1374,7 @@
      "doc": "",
      "endLine": 20,
      "endpoint": {
-      "path": "/billing/version",
+      "path": "/billing/version, /billing/v",
       "verb": "GET"
      },
      "ext": [],
@@ -5166,7 +5166,7 @@
      "doc": "",
      "endLine": 20,
      "endpoint": {
-      "path": "/billing/version",
+      "path": "/billing/version, /billing/v",
       "verb": "GET"
      },
      "ext": [],

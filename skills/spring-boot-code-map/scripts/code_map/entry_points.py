@@ -32,6 +32,7 @@ EVENT_LISTENER_ANNOTATIONS = ("EventListener", "TransactionalEventListener")
 SCHEDULE_ATTRIBUTES = ("cron", "fixedRate", "fixedDelay", "fixedRateString", "fixedDelayString")
 DESTINATION_ATTRIBUTES = ("topics", "queues", "destination", "value")
 REQUEST_METHOD = re.compile(r"RequestMethod\.(\w+)")
+PATH_SEPARATOR = ", "  # between the paths of an endpoint mapped to several, e.g. "/a, /b"
 
 
 def listened_event_types(method: ProjectMethod, args: str) -> List[str]:
@@ -52,22 +53,25 @@ class EntryPointReader:
     def __init__(self, values: ValueResolver) -> None:
         self._values = values
 
-    def mapping_path(self, project_class: ProjectClass, args: str) -> str:
-        """First path of a ``@RequestMapping`` / ``@GetMapping`` ... annotation, with constants and ``${...}`` resolved.
+    def mapping_paths(self, project_class: ProjectClass, args: str) -> List[str]:
+        """Paths of a ``@RequestMapping`` / ``@GetMapping`` ... annotation, with constants and ``${...}`` resolved.
 
-        An unresolvable constant is shown by name. Only the first path of ``{"/a", "/b"}`` is used.
+        ``{"/a", "/b"}`` gives both paths; an unresolvable constant is shown by name; no path gives [""].
         """
         expressions = argument_expressions(args, ("value", "path"))
         if not expressions:
-            return ""
-        return self._values.resolve(expressions[0], project_class) or expressions[0].strip('"')
+            return [""]
+        return [self._values.resolve(expression, project_class) or expression.strip('"') for expression in expressions]
 
     def endpoint(self, project_class: ProjectClass, method: ProjectMethod) -> Optional[Dict[str, str]]:
-        """``{"verb": "GET", "path": "/orders/{id}"}`` for a request-mapped method, else None."""
-        base_path = ""
+        """``{"verb": "GET", "path": "/orders/{id}"}`` for a request-mapped method, else None.
+
+        A method mapped to several paths (on the class or the method) gets them all, joined by ``PATH_SEPARATOR``.
+        """
+        base_paths = [""]
         for name, args in project_class.annotations:
             if name == "RequestMapping":
-                base_path = self.mapping_path(project_class, args)
+                base_paths = self.mapping_paths(project_class, args)
         for name, args in method.annotations:
             if name not in HTTP_MAPPINGS:
                 continue
@@ -75,11 +79,9 @@ class EntryPointReader:
             if verb is None:
                 declared = REQUEST_METHOD.search(args)
                 verb = declared.group(1) if declared else "ANY"
-            path = self.mapping_path(project_class, args)
-            return {
-                "verb": verb,
-                "path": "/" + "/".join(part.strip("/") for part in (base_path, path) if part and part.strip("/")),
-            }
+            method_paths = self.mapping_paths(project_class, args)
+            paths = [_join_paths(base_path, path) for base_path in base_paths for path in method_paths]
+            return {"verb": verb, "path": PATH_SEPARATOR.join(dict.fromkeys(paths))}
         return None
 
     def trigger(self, project_class: ProjectClass, method: ProjectMethod) -> Optional[Dict[str, str]]:
@@ -106,6 +108,11 @@ class EntryPointReader:
         if not resolved:
             return written
         return resolved if resolved == written else f"{resolved} ({written})"
+
+
+def _join_paths(base_path: str, path: str) -> str:
+    """``/api/`` + ``orders`` -> ``/api/orders``; empty parts are skipped, the result always starts with ``/``."""
+    return "/" + "/".join(part.strip("/") for part in (base_path, path) if part and part.strip("/"))
 
 
 def _schedule_detail(args: str) -> str:

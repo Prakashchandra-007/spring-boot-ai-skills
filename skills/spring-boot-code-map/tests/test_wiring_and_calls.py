@@ -297,17 +297,29 @@ class EntryPointTest(unittest.TestCase):
             methods["p.Listener#onPlaced(OrderPlaced)"]["trigger"], {"kind": "event", "detail": "OrderPlaced"}
         )
 
+    def test_endpoint_with_several_paths_lists_them_all(self) -> None:
+        index = index_of(
+            """package p;
+            @RestController @RequestMapping({"/v1", "/v2/"})
+            class C { @GetMapping({"/a", "b"}) void get() {} @PostMapping void post() {} }"""
+        )
+        reader = EntryPointReader(ValueResolver(index, {}))
+        owner = index["p.C"]
+        get, post = owner.methods
+        self.assertEqual(reader.endpoint(owner, get), {"verb": "GET", "path": "/v1/a, /v1/b, /v2/a, /v2/b"})
+        self.assertEqual(reader.endpoint(owner, post), {"verb": "POST", "path": "/v1, /v2"})
+
     def test_mapping_path_forms(self) -> None:
         index = index_of('package p; class C { static final String P = "/p"; }')
         reader = EntryPointReader(ValueResolver(index, {"prefix": "/api"}))
         owner = index["p.C"]
-        self.assertEqual(reader.mapping_path(owner, '"/a"'), "/a")
-        self.assertEqual(reader.mapping_path(owner, 'value = {"/a", "/b"}'), "/a")
-        self.assertEqual(reader.mapping_path(owner, 'path = "${prefix}/x", produces = "json"'), "/api/x")
-        self.assertEqual(reader.mapping_path(owner, "P"), "/p")
-        self.assertEqual(reader.mapping_path(owner, "UNKNOWN"), "UNKNOWN")
-        self.assertEqual(reader.mapping_path(owner, 'produces = "json"'), "")
-        self.assertEqual(reader.mapping_path(owner, ""), "")
+        self.assertEqual(reader.mapping_paths(owner, '"/a"'), ["/a"])
+        self.assertEqual(reader.mapping_paths(owner, 'value = {"/a", "/b"}'), ["/a", "/b"])
+        self.assertEqual(reader.mapping_paths(owner, 'path = "${prefix}/x", produces = "json"'), ["/api/x"])
+        self.assertEqual(reader.mapping_paths(owner, "P"), ["/p"])
+        self.assertEqual(reader.mapping_paths(owner, "UNKNOWN"), ["UNKNOWN"])
+        self.assertEqual(reader.mapping_paths(owner, 'produces = "json"'), [""])
+        self.assertEqual(reader.mapping_paths(owner, ""), [""])
 
     def test_feign_target(self) -> None:
         index = index_of(
