@@ -1,5 +1,9 @@
 # Spring Boot AI Skills
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+Created by **Prakash Chandra Muduli** ([@Prakashchandra-007](https://github.com/Prakashchandra-007)).
+
 Two [Agent Skills](https://agentskills.io) for developers who join a large or old Spring Boot project: one draws a map of the code, the other teaches Spring Boot using that code.
 
 They work with AI coding assistants that support `SKILL.md` skills, such as Claude Code and GitHub Copilot agent mode.
@@ -25,6 +29,8 @@ They work with AI coding assistants that support `SKILL.md` skills, such as Clau
 - [FAQ](#faq)
 - [Repository layout](#repository-layout)
 - [Contributing](#contributing)
+- [Support the project](#support-the-project)
+- [License and how to credit](#license-and-how-to-credit)
 
 ## Quick start
 
@@ -290,6 +296,17 @@ The [code map README](skills/spring-boot-code-map/README.md) explains how the sc
 
 Issues and pull requests are welcome, especially parser edge cases from real codebases. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests and what a good bug report contains. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-## License
+## Support the project
 
-[MIT](LICENSE) © 2026 Prakash ([@Prakashchandra-007](https://github.com/Prakashchandra-007))
+If these skills save you time, you can support the work through [GitHub Sponsors](https://github.com/sponsors/Prakashchandra-007). A star on the repository helps others find it too.
+
+## License and how to credit
+
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Prakash Chandra Muduli ([@Prakashchandra-007](https://github.com/Prakashchandra-007)).
+
+You are free to use, change and share these skills, including at work and in commercial projects. In return, please give credit:
+
+- If you share a copy or a changed version, keep the [LICENSE](LICENSE) and [NOTICE](NOTICE) files with it. The license requires this.
+- If you build on it, write about it or show it, link back to this repository. A line like this is enough:
+
+  > Based on [Spring Boot AI Skills](https://github.com/Prakashchandra-007/spring-boot-ai-skills) by Prakash Chandra Muduli.

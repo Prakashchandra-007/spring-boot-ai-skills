@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+- The license is now the Apache License 2.0 (was MIT), with a `NOTICE` file that copies and changed
+  versions must keep. The README says how to credit the project and links to GitHub Sponsors.
 - `scan.py` was split from one 1,600-line file into the `scripts/code_map/` package (one module per step, typed,
   checked with `mypy --strict` and ruff). `describe.py` and `build.py` were rewritten the same way and share
   the description logic in `code_map/descriptions.py` and `code_map/page.py`. The output of all three scripts
