@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional
 
 ScanData = Dict[str, Any]  # the content of data.json
 Descriptions = Dict[str, Dict[str, str]]
@@ -257,6 +257,40 @@ def _function_item(data: ScanData, method_id: str) -> Dict[str, Any]:
         "outside": [f"{ext['type']}.{ext['call']} {ext.get('target') or ''}" for ext in method.get("ext", [])],
         "code": method.get("snippet", "")[:4000],
     }
+
+
+def _simple_class(class_id: str) -> str:
+    return class_id.rsplit(".", 1)[-1]
+
+
+def likely_earlier_id(item_id: str, orphan_ids: Iterable[str]) -> Optional[str]:
+    """The described id that ``item_id`` most likely had before a rename or move, if exactly one fits.
+
+    ``orphan_ids`` are described ids that no longer exist in the scan. A function renamed in its class keeps
+    its parameter list (``Service#getCustomer(Long)`` -> ``Service#findCustomer(Long)``); a class moved to
+    another package keeps its simple name, and so do its functions. Only a single candidate counts, so a
+    guess is never offered when several old items could match.
+    """
+    class_id, _, member = item_id.partition("#")
+    if not member:
+        same_name = [
+            orphan for orphan in orphan_ids if "#" not in orphan and _simple_class(orphan) == _simple_class(class_id)
+        ]
+        return same_name[0] if len(same_name) == 1 else None
+    parameters = member[member.find("(") :]
+    renamed, moved = [], []
+    for orphan in orphan_ids:
+        orphan_class, _, orphan_member = orphan.partition("#")
+        if not orphan_member:
+            continue
+        if orphan_class == class_id and orphan_member[orphan_member.find("(") :] == parameters:
+            renamed.append(orphan)
+        elif orphan_member == member and _simple_class(orphan_class) == _simple_class(class_id):
+            moved.append(orphan)
+    for candidates in (renamed, moved):
+        if candidates:
+            return candidates[0] if len(candidates) == 1 else None
+    return None
 
 
 def current_hashes(data: ScanData) -> Dict[str, str]:

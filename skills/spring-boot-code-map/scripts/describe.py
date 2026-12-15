@@ -25,7 +25,9 @@ from code_map.descriptions import (
     Descriptions,
     ScanData,
     call_note,
+    current_hashes,
     description_targets,
+    likely_earlier_id,
     next_batch,
     pending_item,
     progress,
@@ -82,11 +84,18 @@ def write_pending(args: argparse.Namespace) -> None:
     project = ProjectMap(args.root)
     state = progress(project.data, project.descriptions, args.scope)
     batch = next_batch(state, args.limit)
+    hashes = current_hashes(project.data)
+    orphan_ids = [item_id for item_id in project.descriptions if item_id not in hashes]
     items = []
     for target in batch:
         item = pending_item(project.data, project.descriptions, target)
         if target.id in project.descriptions:
             item["previousDescription"] = project.descriptions[target.id].get("text")
+        else:
+            earlier_id = likely_earlier_id(target.id, orphan_ids)
+            if earlier_id:  # probably renamed or moved: its old description may still fit
+                item["previousId"] = earlier_id
+                item["previousDescription"] = project.descriptions[earlier_id].get("text")
         items.append(item)
     remaining = len(state.outdated) + len(state.missing) - len(batch)
     pending_path = os.path.join(project.folder, "pending.json")
