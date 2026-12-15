@@ -195,6 +195,20 @@ class JsonFilesTest(TemporaryFolderTest):
         self.assertEqual(read_json(path), [1])
         self.assertEqual([p.name for p in self.root.iterdir()], ["x.json"])  # no temporary file left
 
+    @unittest.skipIf(os.name == "nt", "Windows files have no Unix permission bits")
+    def test_written_files_keep_normal_permissions(self) -> None:
+        new_file, existing = self.root / "new.json", self.root / "shared.json"
+        umask = os.umask(0o022)
+        try:
+            write_json(str(new_file), {})
+        finally:
+            os.umask(umask)
+        self.assertEqual(new_file.stat().st_mode & 0o777, 0o644)
+        existing.write_text("{}")
+        existing.chmod(0o664)
+        write_json(str(existing), {"a": 1})
+        self.assertEqual(existing.stat().st_mode & 0o777, 0o664)
+
     def test_read_missing_or_corrupt_returns_default(self) -> None:
         (self.root / "bad.json").write_text("{not json")
         self.assertEqual(read_json(str(self.root / "bad.json"), default={}), {})

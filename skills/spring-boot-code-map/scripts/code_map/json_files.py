@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from typing import Any, Optional
 
@@ -36,6 +37,16 @@ def read_hand_edited_json(path: str, default: Any = None) -> Any:
         raise ValueError(f"{path} is not valid JSON ({error})") from error
 
 
+def _file_mode(path: str) -> int:
+    """The permission bits of ``path`` if it exists, else those of a new file under the current umask."""
+    try:
+        return stat.S_IMODE(os.stat(path).st_mode)
+    except OSError:
+        umask = os.umask(0)
+        os.umask(umask)
+        return 0o666 & ~umask
+
+
 def write_json(path: str, value: Any, indent: Optional[int] = None, sort_keys: bool = False) -> None:
     """Write JSON atomically: to a temporary file first, then renamed over ``path``.
 
@@ -49,6 +60,9 @@ def write_json(path: str, value: Any, indent: Optional[int] = None, sort_keys: b
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as output:
             output.write(text)
+        # mkstemp makes the file readable by its owner only; give it the permissions a normally written
+        # file would have (or the ones it had), so a shared descriptions.json stays readable by the team.
+        os.chmod(temporary, _file_mode(path))
         os.replace(temporary, path)
     except BaseException:
         if os.path.exists(temporary):
