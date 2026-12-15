@@ -1,0 +1,40 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,"Segoe UI",Helvetica,Arial,sans-serif;color:#e8eefc;background:#0b1220;overflow:hidden}
+.p{position:relative;width:1280px;height:640px;background:radial-gradient(900px 560px at 88% 0%,#1d3a7a 0%,transparent 60%),radial-gradient(700px 480px at 0% 100%,#0f5132 0%,transparent 55%),#0b1220;overflow:hidden}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:32px 32px}
+.l{position:absolute;left:56px;top:44px;width:600px}
+.kicker{display:inline-flex;gap:10px;align-items:center;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:#6ee7a8;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:#6db33f;box-shadow:0 0 12px #6db33f}
+h1{white-space:nowrap;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:16px 0 16px;color:#fff}
+h1 em{font-style:normal;background:linear-gradient(90deg,#6ee7a8,#60a5fa);-webkit-background-clip:text;color:transparent}
+.sub{font-size:19px;line-height:1.45;color:#b6c3e0;max-width:560px}
+.cards{display:flex;flex-direction:column;gap:12px;margin-top:26px;width:540px}
+.card{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:14px;padding:13px 18px;display:flex;gap:14px;align-items:center}
+.card .ic{font-size:26px}
+.card b{display:block;font-size:17px;color:#fff;margin-bottom:3px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.card span{font-size:14.5px;color:#b6c3e0;line-height:1.35}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;width:600px}
+.tag{font-size:13.5px;padding:6px 12px;border-radius:999px;background:#60a5fa1f;color:#bfdbfe;border:1px solid #60a5fa40}
+.tag.w{background:#f9731620;color:#fed7aa;border-color:#f9731650}
+.tag.g{background:#22c55e1c;color:#bbf7d0;border-color:#22c55e50}
+.shot{position:absolute;border-radius:12px;overflow:hidden;border:1px solid #ffffff30;box-shadow:0 30px 80px #000a,0 0 0 7px #ffffff08;background:#fff}
+.shot .bar{height:24px;background:#e5e7eb;display:flex;gap:6px;align-items:center;padding-left:10px}
+.shot .bar i{width:9px;height:9px;border-radius:50%;background:#f87171}.shot .bar i:nth-child(2){background:#fbbf24}.shot .bar i:nth-child(3){background:#34d399}
+.shot img{display:block;width:100%}
+.badge{position:absolute;background:#f97316;color:#fff;font-weight:700;font-size:15px;padding:9px 14px;border-radius:10px;box-shadow:0 10px 30px #0008}
+</style></head><body><div class="p"><div class="grid"></div>
+<div class="l">
+ <div class="kicker"><span class="dot"></span>Agent Skills for Claude Code &amp; GitHub Copilot</div>
+ <h1>Understand a big<br>Spring Boot codebase<br><em>in minutes.</em></h1>
+ <div class="sub">A clickable map of every function and flow, and a mentor that teaches Spring Boot with your own code.</div>
+ <div class="cards">
+  <div class="card"><div class="ic">🗺️</div><div><b>spring-boot-code-map</b><span>Modules → classes → functions → who calls what → full flow</span></div></div>
+  <div class="card"><div class="ic">🎓</div><div><b>spring-boot-mentor</b><span>Lessons, error explanations and quizzes built from your project</span></div></div>
+ </div>
+ <div class="tags"><span class="tag g">100% offline</span><span class="tag g">No dependencies</span><span class="tag">Kafka · Events · Feign · @Aspect</span><span class="tag w">Catches the @Transactional proxy trap</span></div>
+</div>
+<div class="shot" style="left:675px;top:58px;width:575px;transform:rotate(-2deg)"><div class="bar"><i></i><i></i><i></i></div><img src="../../screenshots/01-system-map.png"></div>
+<div class="shot" style="left:790px;top:318px;width:450px;transform:rotate(3deg)"><div class="bar"><i></i><i></i><i></i></div><img src="../../screenshots/04-flow-trace.png"></div>
+<div class="badge" style="left:690px;top:520px">⚠ proxy bypassed: @Transactional won't run</div>
+</div></body></html>
