@@ -109,6 +109,17 @@ class ScanTest(unittest.TestCase):
         # The failure is not cached: once the parser copes with the file, the next scan picks it up.
         self.assertEqual(list(self.run_scan()["classes"]), ["p.A", "p.B"])
 
+    def test_files_saved_by_windows_and_legacy_editors(self) -> None:
+        java_folder = self.root / "src/main/java/p"
+        (java_folder / "B.java").write_bytes(b"\xef\xbb\xbfpackage p;\r\npublic class B { public void go() { } }\r\n")
+        latin1 = "package p;\r\n/** G\u00e8re le caf\u00e9 */\r\npublic class C {\r\n\tpublic void f() { }\r\n}\r\n"
+        (java_folder / "C.java").write_bytes(latin1.encode("latin-1"))
+        data = self.run_scan()
+        self.assertEqual(list(data["classes"]), ["p.A", "p.B", "p.C"], "a byte order mark hid the package")
+        self.assertEqual(data["methods"]["p.A#run()"]["calls"][0]["to"], "p.B#go()")
+        self.assertEqual(data["classes"]["p.C"]["doc"], "G\u00e8re le caf\u00e9")
+        self.assertEqual(data["methods"]["p.C#f()"]["line"], 4)
+
     def test_input_errors(self) -> None:
         with self.assertRaisesRegex(ScanError, "Not a folder"):
             scan(ScanOptions(root=str(self.root / "missing")))

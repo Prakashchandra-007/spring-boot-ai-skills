@@ -22,6 +22,7 @@ from code_map.descriptions import (
     call_note,
     description_targets,
     is_trivial,
+    likely_earlier_id,
     next_batch,
     progress,
     short_id,
@@ -143,6 +144,16 @@ class TargetsTest(unittest.TestCase):
 
 
 class CallTextTest(unittest.TestCase):
+    def test_likely_earlier_id_of_renamed_and_moved_items(self) -> None:
+        orphans = ["p.S#get(Long)", "p.S#drop(String)", "old.Audit", "old.Audit#log(Long)", "x.Twin", "y.Twin"]
+        self.assertEqual(likely_earlier_id("p.S#find(Long)", orphans), "p.S#get(Long)")
+        self.assertEqual(likely_earlier_id("new.Audit", orphans), "old.Audit")
+        self.assertEqual(likely_earlier_id("new.Audit#log(Long)", orphans), "old.Audit#log(Long)")
+        self.assertIsNone(likely_earlier_id("p.S#find(Long,Long)", orphans), "other parameters")
+        self.assertIsNone(likely_earlier_id("q.Twin", orphans), "two old classes could match")
+        self.assertIsNone(likely_earlier_id("p.S#a(Long)", [*orphans, "p.S#b(Long)"]), "two old functions could match")
+        self.assertIsNone(likely_earlier_id("p.T#get(Long)", orphans), "another class with another name")
+
     def test_short_id(self) -> None:
         self.assertEqual(short_id("com.acme.OrderService#place(Order, int)"), "OrderService.place")
 
@@ -307,6 +318,21 @@ class CommandLineTest(unittest.TestCase):
         kept.write_text(json.dumps({first["id"]: "Changed."}), encoding="utf-8")
         self.describe("apply", "--file", str(kept))
         self.assertTrue(kept.exists(), "an answers file passed with --file is kept")
+
+    def test_pending_offers_the_description_of_a_renamed_function(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            shutil.copytree(self.root, root)
+            old_id = "com.acme.shop.customer.CustomerService#loadCustomer(Long)"
+            (root / ".project-map" / "descriptions.json").write_text(
+                json.dumps({old_id: {"text": "Loads a customer.", "hash": "old"}}), encoding="utf-8"
+            )
+            self.run_script(DESCRIBE_SCRIPT, "pending", str(root), "--limit", "500")
+            pending = json.loads((root / ".project-map" / "pending.json").read_text(encoding="utf-8"))
+            items = {item["id"]: item for item in pending["items"]}
+            renamed = items["com.acme.shop.customer.CustomerService#getCustomer(Long)"]
+            self.assertEqual((renamed["previousId"], renamed["previousDescription"]), (old_id, "Loads a customer."))
+            self.assertNotIn("previousId", items["com.acme.shop.customer.CustomerService#register(SignupRequest)"])
 
     def test_unreadable_descriptions_are_never_overwritten(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,6 +16,7 @@ from code_map.json_files import read_json, write_json
 from code_map.parse_cache import CACHE_FORMAT_VERSION, ParseCache, options_cache_key
 from code_map.project_files import (
     build_module_of,
+    decode_source,
     find_java_files,
     is_excluded,
     load_spring_properties,
@@ -151,6 +152,14 @@ class BuildVersionsTest(TemporaryFolderTest):
         )
 
 
+class DecodeSourceTest(unittest.TestCase):
+    def test_encodings_and_line_ends(self) -> None:
+        self.assertEqual(decode_source("caf\u00e9\r\nx".encode()), "caf\u00e9\nx")
+        self.assertEqual(decode_source(b"\xef\xbb\xbfpackage p;"), "package p;")
+        self.assertEqual(decode_source("caf\u00e9 \u201cq\u201d".encode("cp1252")), "caf\u00e9 \u201cq\u201d")
+        self.assertEqual(decode_source(b"a\rb\r\nc"), "a\nb\nc")
+
+
 class PropertiesTest(TemporaryFolderTest):
     def test_parse_properties(self) -> None:
         text = "# comment\n! other\na.b=1\nc: two words \nbad line\n"
@@ -185,6 +194,20 @@ class JsonFilesTest(TemporaryFolderTest):
         write_json(path, [1], indent=1)
         self.assertEqual(read_json(path), [1])
         self.assertEqual([p.name for p in self.root.iterdir()], ["x.json"])  # no temporary file left
+
+    @unittest.skipIf(os.name == "nt", "Windows files have no Unix permission bits")
+    def test_written_files_keep_normal_permissions(self) -> None:
+        new_file, existing = self.root / "new.json", self.root / "shared.json"
+        umask = os.umask(0o022)
+        try:
+            write_json(str(new_file), {})
+        finally:
+            os.umask(umask)
+        self.assertEqual(new_file.stat().st_mode & 0o777, 0o644)
+        existing.write_text("{}")
+        existing.chmod(0o664)
+        write_json(str(existing), {"a": 1})
+        self.assertEqual(existing.stat().st_mode & 0o777, 0o664)
 
     def test_read_missing_or_corrupt_returns_default(self) -> None:
         (self.root / "bad.json").write_text("{not json")
