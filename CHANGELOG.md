@@ -33,6 +33,13 @@
   `apply`, and gives a tested `.gitignore` for teams that share descriptions and flows.
 
 ### Fixed
+- Files saved with a UTF-8 byte order mark (common with Windows editors) lost their package, so the class
+  was put in the default package. Files in Windows-1252 / Latin-1 had accented letters replaced by `?` in
+  Javadoc and code. Both are read correctly now. (Parser version 11.)
+- Renaming a function or moving a class to another package lost its description. `describe.py pending` now
+  offers the old one as `previousId` / `previousDescription` when exactly one earlier item fits.
+- The JSON files in `.project-map/` were written readable by their owner only (0600), which also made a
+  shared `descriptions.json` private. They keep their permissions now.
 - `@RequestMapping(method = {GET, POST})` showed only the first verb; every verb is listed now, and a Feign
   client links to a controller that accepts any of its verbs. (Parser version 10.)
 - `build.py` silently built a page without descriptions or flows when `descriptions.json` or `flows.json`
