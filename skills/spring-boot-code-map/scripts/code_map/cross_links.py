@@ -7,7 +7,7 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from .class_index import ClassIndex
-from .entry_points import PATH_SEPARATOR, listened_event_types
+from .entry_points import PATH_SEPARATOR, VERB_SEPARATOR, listened_event_types
 from .java_source import argument_expressions
 from .spring_wiring import ValueResolver
 
@@ -67,7 +67,12 @@ def link_feign_clients(
 def _best_endpoint(
     outbound: Dict[str, str], service_name: str, endpoints: List[_Endpoint], classes: OutputClasses
 ) -> Any:
-    same_verb = [endpoint for endpoint in endpoints if endpoint.verb in (outbound["verb"], "ANY")]
+    client_verbs = set(outbound["verb"].split(VERB_SEPARATOR))
+    same_verb = [
+        endpoint
+        for endpoint in endpoints
+        if endpoint.verb == "ANY" or client_verbs & set(endpoint.verb.split(VERB_SEPARATOR))
+    ]
     in_named_service = [
         endpoint
         for endpoint in same_verb
