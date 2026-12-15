@@ -118,6 +118,33 @@ class BuildVersionsTest(TemporaryFolderTest):
         write_project(self.root, {"build.gradle": "sourceCompatibility = JavaVersion.VERSION_1_8"})
         self.assertEqual(read_build_versions(str(self.root), ["."])["java"], "1.8")
 
+    def test_gradle_kotlin_toolchain_assignment(self) -> None:
+        write_project(
+            self.root, {"build.gradle.kts": "java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }"}
+        )
+        self.assertEqual(read_build_versions(str(self.root), ["."])["java"], "21")
+
+    def test_gradle_compile_release(self) -> None:
+        write_project(self.root, {"build.gradle": "tasks.withType(JavaCompile) { options.release = 17 }"})
+        self.assertEqual(read_build_versions(str(self.root), ["."])["java"], "17")
+
+    def test_maven_compiler_plugin_release(self) -> None:
+        pom = """<project><build><plugins>
+            <plugin><artifactId>maven-surefire-plugin</artifactId></plugin>
+            <plugin><artifactId>maven-compiler-plugin</artifactId>
+              <configuration><release>17</release></configuration></plugin>
+            </plugins></build></project>"""
+        write_project(self.root, {"pom.xml": pom})
+        self.assertEqual(read_build_versions(str(self.root), ["."])["java"], "17")
+
+    def test_maven_compiler_plugin_placeholder_is_not_a_version(self) -> None:
+        pom = """<project><build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>
+              <configuration><source>${jdk}</source></configuration></plugin>
+            <plugin><artifactId>other</artifactId><configuration><source>x</source></configuration></plugin>
+            </plugins></build></project>"""
+        write_project(self.root, {"pom.xml": pom})
+        self.assertIsNone(read_build_versions(str(self.root), ["."])["java"])
+
     def test_no_build_file(self) -> None:
         self.assertEqual(
             read_build_versions(str(self.root), ["."]), {"springBoot": None, "java": None, "buildTool": None}
