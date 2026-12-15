@@ -68,10 +68,25 @@ def build_module_of(relative_path: str) -> str:
     return path[1:index]
 
 
+def decode_source(content: bytes) -> str:
+    """Text of a source or configuration file, with ``\\n`` line ends.
+
+    Files are read as UTF-8, without the byte order mark that Windows editors add (it would hide the
+    ``package`` line). Old projects often keep files in Windows-1252 / ISO-8859-1, the Java default before
+    Java 18 and still the default for .properties files, so text that is not valid UTF-8 is read that way
+    instead of turning accented letters into "?". Old Mac ``\\r`` line ends count as line breaks too.
+    """
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("cp1252", "replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _read_text(path: str) -> Optional[str]:
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            return handle.read()
+        with open(path, "rb") as handle:
+            return decode_source(handle.read())
     except OSError:
         return None
 

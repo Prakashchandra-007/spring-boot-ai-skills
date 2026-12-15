@@ -16,6 +16,7 @@ from code_map.json_files import read_json, write_json
 from code_map.parse_cache import CACHE_FORMAT_VERSION, ParseCache, options_cache_key
 from code_map.project_files import (
     build_module_of,
+    decode_source,
     find_java_files,
     is_excluded,
     load_spring_properties,
@@ -149,6 +150,14 @@ class BuildVersionsTest(TemporaryFolderTest):
         self.assertEqual(
             read_build_versions(str(self.root), ["."]), {"springBoot": None, "java": None, "buildTool": None}
         )
+
+
+class DecodeSourceTest(unittest.TestCase):
+    def test_encodings_and_line_ends(self) -> None:
+        self.assertEqual(decode_source("caf\u00e9\r\nx".encode()), "caf\u00e9\nx")
+        self.assertEqual(decode_source(b"\xef\xbb\xbfpackage p;"), "package p;")
+        self.assertEqual(decode_source("caf\u00e9 \u201cq\u201d".encode("cp1252")), "caf\u00e9 \u201cq\u201d")
+        self.assertEqual(decode_source(b"a\rb\r\nc"), "a\nb\nc")
 
 
 class PropertiesTest(TemporaryFolderTest):

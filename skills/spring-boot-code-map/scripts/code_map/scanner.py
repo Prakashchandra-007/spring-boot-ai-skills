@@ -22,11 +22,18 @@ from .model import ProjectClass
 from .modules import ModuleLayout, assign_modules
 from .output import builtin_method_entry, class_entry, method_entry
 from .parse_cache import ParseCache, options_cache_key
-from .project_files import build_module_of, find_java_files, is_excluded, load_spring_properties, read_build_versions
+from .project_files import (
+    build_module_of,
+    decode_source,
+    find_java_files,
+    is_excluded,
+    load_spring_properties,
+    read_build_versions,
+)
 from .records import FileRecord
 from .spring_wiring import BeanRegistry, ValueResolver, collect_effective_annotations
 
-PARSER_VERSION = 10  # shown in data.json; bump when the scan output changes meaning
+PARSER_VERSION = 11  # shown in data.json; bump when the scan output changes meaning
 OUTPUT_FOLDER = ".project-map"
 EMPTY_FILE_RECORD: FileRecord = {"package": "", "imports": [], "classes": []}
 JAVAX_EE_PACKAGES = re.compile(r"javax\.(persistence|validation|servlet|annotation|transaction|inject)")
@@ -252,7 +259,7 @@ def _read_bytes(path: str) -> Optional[bytes]:
 def _parse_safely(content: bytes, relative_path: str, options: ParseOptions) -> Optional[FileRecord]:
     """Parse one file; an unexpected error skips the file with a warning (returns None) instead of stopping the scan."""
     try:
-        return parse_java_file(content.decode("utf-8", "replace").replace("\r\n", "\n"), relative_path, options)
+        return parse_java_file(decode_source(content), relative_path, options)
     except Exception as error:  # one odd file must never stop the scan of a large codebase
         print(f"  ! could not parse {relative_path}: {error}", file=sys.stderr)
         return None
