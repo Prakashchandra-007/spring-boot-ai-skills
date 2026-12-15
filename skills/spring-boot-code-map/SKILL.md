@@ -1,6 +1,7 @@
 ---
 name: spring-boot-code-map
 description: Build or update a clickable offline HTML map of a Spring Boot / Java codebase - modules, classes, every function, who calls what, APIs, jobs, Kafka, plain-English descriptions. Use to understand code or prepare a user story.
+license: Apache-2.0
 ---
 
 # Spring Boot Code Map

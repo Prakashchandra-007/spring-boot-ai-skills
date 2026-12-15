@@ -1,6 +1,7 @@
 ---
 name: spring-boot-mentor
 description: Teach Spring Boot using the user's own project code while they work: explain concepts, annotations and errors, short lessons, practice tasks, quizzes, learning log.
+license: Apache-2.0
 ---
 
 # Spring Boot Mentor
