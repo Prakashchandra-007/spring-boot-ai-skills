@@ -32,7 +32,7 @@ from code_map.descriptions import (
     readable_descriptions,
     short_id,
 )
-from code_map.json_files import read_json, write_json
+from code_map.json_files import read_hand_edited_json, read_json, write_json
 
 OUTPUT_FOLDER = ".project-map"
 SCOPES = ("core", "all")
@@ -59,11 +59,12 @@ def _read_descriptions(path: str) -> Descriptions:
 
     The file is often kept in git, so a merge conflict or a hand edit can leave it as invalid JSON.
     """
-    if not os.path.isfile(path):
-        return {}
-    descriptions = read_json(path)
+    try:
+        descriptions = read_hand_edited_json(path, {})
+    except ValueError as error:
+        sys.exit(f"Cannot read descriptions: {error}. A merge conflict? Fix the file and run again.")
     if not isinstance(descriptions, dict):
-        sys.exit(f"Cannot read {path}: it is not valid JSON (a merge conflict?). Fix the file and run again.")
+        sys.exit(f"Cannot read {path}: it is not a JSON object. Fix the file and run again.")
     return readable_descriptions(descriptions)
 
 
@@ -99,14 +100,18 @@ def write_pending(args: argparse.Namespace) -> None:
 def apply_answers(args: argparse.Namespace) -> None:
     project = ProjectMap(args.root)
     answers_path = args.file or os.path.join(project.folder, "answers.json")
-    answers = read_json(answers_path)
+    try:
+        answers = read_hand_edited_json(answers_path)
+    except ValueError as error:
+        sys.exit(f"Cannot read answers: {error}. Fix it and run apply again.")
     if not isinstance(answers, dict):
-        sys.exit(f"No answers file at {answers_path}, or it is not a JSON object.")
+        sys.exit(f"No answers file at {answers_path}, or it is not a JSON object of {{id: description}}.")
     data = project.data
     hashes = {target.id: target.hash for target in description_targets(data, "all")}
-    saved, unknown = 0, []
+    saved, unknown, empty = 0, [], []
     for item_id, text in answers.items():
         if not isinstance(text, str) or not text.strip():
+            empty.append(item_id)
             continue
         # Trivial functions and classes are not targets but may still be described on request.
         code = data["methods"].get(item_id) or data["classes"].get(item_id) or {}
@@ -120,6 +125,8 @@ def apply_answers(args: argparse.Namespace) -> None:
     if args.file is None:
         os.remove(answers_path)  # the default answers file is a one-batch hand-over
     skipped = f" Unknown ids skipped: {', '.join(unknown[:10])}" if unknown else ""
+    if empty:
+        skipped += f" Empty or non-text descriptions skipped: {', '.join(empty[:10])}"
     print(f"Saved {saved} descriptions.{skipped}")
     state = progress(data, project.descriptions, args.scope)
     print(f"Remaining in '{args.scope}' scope: {len(state.missing)} new, {len(state.outdated)} out of date.")
