@@ -266,7 +266,7 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 ## FAQ
 
 **Does it work with old Spring Boot 1.x and 2.x projects?**
-Yes. It reads source code, not the running app, and it shows whether the project uses `javax.*` or `jakarta.*` so you know which generation you are in.
+Yes. It reads source code, not the running app, and it shows whether the project uses `javax.*` or `jakarta.*` so you know which generation you are in. The mentor also recognises plain Spring MVC apps (XML configuration, `web.xml`, no Spring Boot) and teaches through them.
 
 **How long does the first run take on a big project?**
 Scanning takes seconds. Writing descriptions takes longer because the assistant reads the code. It describes entry points first and builds the page after the first few batches, so the map is useful early. If more than about 600 items need a description, it asks whether to describe everything now or only entry points and services. Later updates only touch what changed.

@@ -24,7 +24,22 @@
   with everything. On a 7,350-file test project a first scan went from 4.0 s to 3.0 s and a re-scan from
   3.0 s to 1.8 s. The map page's home view groups classes by module once (650 ms to 290 ms there).
 
+- The mentor skill: checks for plain Spring MVC apps with XML configuration, finds every example in the
+  project by searching (never a guessed file or line), uses the code map's `describe.py` instead of reading
+  `data.json`, keeps practice on a separate branch, knows more beginner errors (component scan misses,
+  Whitelabel 404, 415, endless JSON from linked entities), reads the learning log first and answers in the
+  user's language. Both skills' descriptions now say when to use them.
+- The code-map SKILL.md explains `$SKILL`, `--snippet-lines`, matching `--scope` for `pending` and
+  `apply`, and gives a tested `.gitignore` for teams that share descriptions and flows.
+
 ### Fixed
+- `@RequestMapping(method = {GET, POST})` showed only the first verb; every verb is listed now, and a Feign
+  client links to a controller that accepts any of its verbs. (Parser version 10.)
+- `build.py` silently built a page without descriptions or flows when `descriptions.json` or `flows.json`
+  had a JSON error. It now stops, names the file and the place of the error, and keeps the previous page.
+  `describe.py apply` names a broken `answers.json` the same way and lists answers it skipped as empty.
+- The Java version was not found in Gradle Kotlin builds that set `languageVersion = JavaLanguageVersion.of(21)`,
+  in `options.release = 17`, or in the Maven compiler plugin's `<release>`.
 - The parse cache was saved with a different key than it was read with, so every scan re-parsed every file.
 - `@RequestMapping(path = "/x")` and `@RequestMapping(value = "/x")` on a class were ignored, and
   `produces = ...` could be taken as the path.
