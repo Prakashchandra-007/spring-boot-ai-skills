@@ -940,6 +940,8 @@ const classHref = (classId, methodId) => "#/c/" + encode(classId) + (methodId ? 
 const methodHref = methodId => METHODS[methodId] ? classHref(METHODS[methodId].cls, methodId) : "#/";
 const moduleHref = moduleId => "#/m/" + encode(moduleId);
 const traceHref = methodId => "#/t/" + encode(methodId);
+// An endpoint's verb as a coloured badge; an endpoint mapped to several ("GET, POST") takes the first one's colour.
+const verbBadge = verb => `<span class="verb ${escapeHtml(verb.split(",")[0])}">${escapeHtml(verb)}</span>`;
 
 function moduleName(moduleId) {
   const module = MODULES[moduleId];
@@ -1212,7 +1214,7 @@ function changeLabelClass(id) {
 
 function methodTagHtml(method) {
   if (method.endpoint) {
-    return `<span class="verb ${method.endpoint.verb}">${method.endpoint.verb}</span><span class="path">${escapeHtml(method.endpoint.path)}</span>`;
+    return `${verbBadge(method.endpoint.verb)}<span class="path">${escapeHtml(method.endpoint.path)}</span>`;
   }
   if (method.trigger) {
     const kind = method.trigger.kind;
@@ -1491,7 +1493,7 @@ function modulePanel(moduleId) {
   const triggers = classes.flatMap(cls => cls.methods.filter(id => METHODS[id] && METHODS[id].trigger));
   const endpointLink = id => {
     const endpoint = METHODS[id].endpoint;
-    return methodLink(id, `<span class="verb ${endpoint.verb}">${endpoint.verb}</span> ${escapeHtml(endpoint.path)}`);
+    return methodLink(id, `${verbBadge(endpoint.verb)} ${escapeHtml(endpoint.path)}`);
   };
   const triggerLink = id => {
     const trigger = METHODS[id].trigger;
@@ -1613,7 +1615,7 @@ function methodPanel(methodId) {
   const outsideCalls = method.ext || [];
 
   const endpointBox = method.endpoint
-    ? `<div class="when"><span class="verb ${method.endpoint.verb}">${method.endpoint.verb}</span> <b>${escapeHtml(method.endpoint.path)}</b><br><small>Screens, apps or other systems call this URL to run this function.</small></div>` : "";
+    ? `<div class="when">${verbBadge(method.endpoint.verb)} <b>${escapeHtml(method.endpoint.path)}</b><br><small>Screens, apps or other systems call this URL to run this function.</small></div>` : "";
   const triggerBox = method.trigger
     ? `<div class="when">${escapeHtml(TRIGGER_LABELS[method.trigger.kind] || method.trigger.kind)}: <b>${escapeHtml(triggerText(method.trigger))}</b>${method.trigger.kind === "scheduled" ? `<br><small>${escapeHtml(method.trigger.detail)}</small>` : ""}</div>` : "";
   const outboundBox = method.outbound
@@ -1790,7 +1792,7 @@ function renderTrace(methodId) {
   traceNodeCount = 0;
   const cls = CLASSES[method.cls];
   const startsWith = method.endpoint
-    ? `Starts when someone calls <span class="verb ${method.endpoint.verb}">${method.endpoint.verb}</span> <b>${escapeHtml(method.endpoint.path)}</b>.` : "";
+    ? `Starts when someone calls ${verbBadge(method.endpoint.verb)} <b>${escapeHtml(method.endpoint.path)}</b>.` : "";
   const canvas = `<div class="pg"><h2>Flow of ${escapeHtml(methodLabel(methodId, true))}</h2>
     <div class="sub">Everything this function sets in motion, step by step, top to bottom in code order. Click ▸ to open a step, click a name to see it on the map. ${startsWith}</div>
     <div class="btns levels"><button data-tx="2">Show 2 levels</button><button data-tx="4">4 levels</button><button data-tx="8">Expand everything</button><button data-href="${escapeHtml(methodHref(methodId))}">Back to the map</button></div>
@@ -1817,7 +1819,7 @@ function addTraceNode(list, methodId, depth, ancestors, call) {
   const recursive = ancestors.has(methodId);
   const expandable = !recursive && children.length + outsideCalls.length > 0;
 
-  const tag = method.endpoint ? `<span class="verb ${method.endpoint.verb}">${method.endpoint.verb}</span>`
+  const tag = method.endpoint ? verbBadge(method.endpoint.verb)
     : method.trigger ? `<span class="trig">${escapeHtml(TRIGGER_LABELS[method.trigger.kind] || "")}</span>` : "";
   const changed = changedMethods.has(methodId) || addedMethods.has(methodId)
     ? ' <span class="trig changed">changed</span>' : "";
@@ -1875,7 +1877,7 @@ function renderEndpoints(filter) {
 
   const codeCell = method => `<td><a data-href="${escapeHtml(methodHref(method.id))}">${escapeHtml(methodLabel(method.id, true))}</a></td>`;
   const traceCell = method => `<td><a data-href="${traceHref(method.id)}">▶ trace</a></td>`;
-  const endpointRow = method => `<tr><td class="nowrap"><span class="verb ${method.endpoint.verb}">${method.endpoint.verb}</span></td><td><b class="path">${escapeHtml(method.endpoint.path)}</b></td><td>${escapeHtml(description(method.id).text)}</td>${codeCell(method)}${traceCell(method)}</tr>`;
+  const endpointRow = method => `<tr><td class="nowrap">${verbBadge(method.endpoint.verb)}</td><td><b class="path">${escapeHtml(method.endpoint.path)}</b></td><td>${escapeHtml(description(method.id).text)}</td>${codeCell(method)}${traceCell(method)}</tr>`;
   const endpointTables = Object.keys(endpointsByModule).sort().map(moduleId => {
     const rows = endpointsByModule[moduleId].sort((a, b) => a.endpoint.path.localeCompare(b.endpoint.path)).map(endpointRow).join("");
     return `<div class="sect">${escapeHtml(moduleName(moduleId))}</div><table class="t"><tr><th></th><th>URL</th><th>What it does</th><th>Code</th><th></th></tr>${rows}</table>`;

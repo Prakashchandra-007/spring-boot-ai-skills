@@ -1,6 +1,6 @@
 ---
 name: spring-boot-code-map
-description: Build or update a clickable offline HTML map of a Spring Boot / Java codebase - modules, classes, every function, who calls what, APIs, jobs, Kafka, plain-English descriptions. Use to understand code or prepare a user story.
+description: Build or update a clickable offline HTML map of a Spring Boot / Java codebase - modules, classes, every function, who calls what, APIs, jobs, Kafka, plain-English descriptions. Use when the user wants to understand or get onboarded to a Java/Spring codebase, find where a feature lives, trace an API or job end to end, plan a user story, or refresh the map after code changes.
 license: Apache-2.0
 ---
 
@@ -17,7 +17,7 @@ Running the skill again **updates** the same page: only changed files are re-par
 - **Local only.** The three scripts use the Python standard library, make no network calls and write only to `<project>/.project-map/`. The HTML page loads nothing from the internet.
 - **Never modify the project's source code.** Read it, never edit, format or "fix" it.
 - Descriptions are written by you, the assistant, from the code. They are stored in `.project-map/descriptions.json` on the user's machine.
-- Scripts live in the `scripts/` folder next to this SKILL.md (call it `$SKILL`). Use `python3` (on Windows: `python` or `py`). Python 3.8+ is enough.
+- `$SKILL` below means the folder that holds this SKILL.md; the scripts are in `$SKILL/scripts/`. Use `python3` (on Windows: `python` or `py`). Python 3.8+ is enough. Run the scripts from any folder: they take the project root as an argument.
 
 ## Files it keeps in `<project>/.project-map/`
 
@@ -39,7 +39,7 @@ The folder containing the root `pom.xml` / `build.gradle` (or the repo root hold
 ```bash
 python3 $SKILL/scripts/scan.py <root>
 ```
-Options: `--exclude generated,legacy-batch` (skip every file whose path contains one of these texts, e.g. generated code; use specific names, since `api` would also skip `rapid-pay/...`), `--group-by package|name` (override how modules are formed), `--base-package com.acme`, `--no-snippets` (don't embed code in the page), `--include-tests`, `--beans beans.json` (see below).
+Options: `--exclude generated,legacy-batch` (skip every file whose path contains one of these texts, e.g. generated code; use specific names, since `api` would also skip `rapid-pay/...`), `--group-by package|name` (override how modules are formed), `--base-package com.acme`, `--no-snippets` (don't embed code in the page), `--snippet-lines 80` (longest code shown per function), `--include-tests`, `--beans beans.json` (see below).
 
 **Optional runtime help for tricky wiring:** if the user can run the app locally with Actuator's beans endpoint exposed, `curl localhost:8080/actuator/beans > beans.json` and pass `--beans beans.json`. The scanner then uses the real bean dependencies to decide which implementation is injected where (useful with profiles and `@ConditionalOn...`). Only suggest this when the map shows many "one of N implementations" calls; never start the app yourself without asking.
 
@@ -52,11 +52,11 @@ python3 $SKILL/scripts/describe.py pending <root> --limit 40      # writes .proj
 #   -> read pending.json, write .project-map/answers.json  {"<id>": "description", ...}
 python3 $SKILL/scripts/describe.py apply <root>                   # saves them, deletes answers.json
 ```
-Repeat `pending` → write answers → `apply` until nothing is pending. Each item in `pending.json` carries what you need (signature, annotations, API path, trigger, what it calls, outside calls, javadoc, the code). Use the item's exact `id` as the key. Items marked with `previousDescription` were described before but their code changed: rewrite them so they match the new code.
+Repeat `pending` → write answers → `apply` until nothing is pending. `answers.json` must be valid JSON (escape quotes inside descriptions); `apply` stops and names the error otherwise, and reports ids it did not know or descriptions that were empty. If a batch is too long to read comfortably (functions with long code), use a smaller `--limit` such as 15. Each item in `pending.json` carries what you need (signature, annotations, API path, trigger, what it calls, outside calls, javadoc, the code). Use the item's exact `id` as the key. Items marked with `previousDescription` were described before but their code changed: rewrite them so they match the new code.
 
 Order is automatic: classes and functions first (entry points first), then modules (they include the class descriptions), then the one-paragraph app overview (`"app"`).
 
-**Scope.** Default `--scope core` = every class, plus functions of controllers, services, listeners, jobs, clients, filters, error handlers and components (skipping tiny private helpers and plain getters/setters). Everything else gets an automatic summary in the page from its name and Javadoc. `--scope all` also covers repositories' custom queries, mappers, config and all private helpers.
+**Scope.** Default `--scope core` = every class, plus functions of controllers, services, listeners, jobs, clients, filters, error handlers and components (skipping tiny private helpers and plain getters/setters). Everything else gets an automatic summary in the page from its name and Javadoc. `--scope all` also covers repositories' custom queries, mappers, config and all private helpers; pass the same `--scope` to `pending` and `apply` so the remaining count matches.
 
 **Big codebases.** If `status` shows more than ~600 pending items on a first run, tell the user the number and ask: describe everything now, or only entry points + services now and the rest later ("continue the code map descriptions")? Whichever they choose, build the page (step 5) after the first few batches so they can start using it, and rebuild at the end.
 
@@ -82,13 +82,20 @@ Pick the 3–8 most important journeys (main create/submit APIs, key jobs and li
 [{"id": "place-order", "title": "Customer places an order", "summary": "From 'Place order' to confirmation email",
   "steps": [{"m": "<exact function id>", "text": "What happens at this step, in plain words."}]}]
 ```
-On update runs, `build.py` reports flows whose steps disappeared. Fix those flows, and add a flow if an important new API or job appeared. Keep existing flows otherwise.
+Use exact function ids from the trace or `endpoints` output for `m`. On every run, `build.py` names flows with steps whose function no longer exists (or no steps). Fix those flows, and add a flow if an important new API or job appeared. Keep existing flows otherwise.
 
 ### 5. Build the page
 ```bash
 python3 $SKILL/scripts/build.py <root> [--title "Readable app name"]
 ```
-Tell the user where `project-map.html` is and that they can open it by double-clicking (any browser, works offline). On the first run, suggest adding `.project-map/` to `.gitignore` (ask before editing it). The team may also choose to commit `descriptions.json` and `flows.json` so everyone shares them.
+If `build.py` stops because `flows.json` or `descriptions.json` is not valid JSON, fix that file (the error names the line) and build again; the previous page is left as it was.
+
+Tell the user where `project-map.html` is and that they can open it by double-clicking (any browser, works offline). On the first run, suggest adding `.project-map/` to `.gitignore` (ask before editing it). If the team wants to share descriptions and flows, ignore the folder's other files instead:
+```gitignore
+.project-map/*
+!.project-map/descriptions.json
+!.project-map/flows.json
+```
 
 ### 6. Finish
 Report briefly: what was scanned, how many descriptions were written or updated, flows added, anything left pending, and the path to the page. On updates, lead with what changed (new / changed / removed functions).

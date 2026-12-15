@@ -1106,7 +1106,7 @@
      "orders-service": "package"
     },
     "namespace": "javax",
-    "parser": 9,
+    "parser": 10,
     "project": "edge-project",
     "properties": 5,
     "reparsed": 28,

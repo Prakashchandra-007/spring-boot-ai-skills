@@ -295,7 +295,10 @@ class CommandLineTest(unittest.TestCase):
             json.dumps({first["id"]: "  Handles   orders. ", "no.Such#id()": "x", "skip": ""}), encoding="utf-8"
         )
         output = self.describe("apply")
-        self.assertIn("Saved 1 descriptions. Unknown ids skipped: no.Such#id()", output)
+        self.assertIn(
+            "Saved 1 descriptions. Unknown ids skipped: no.Such#id() Empty or non-text descriptions skipped: skip",
+            output,
+        )
         self.assertFalse(answers.exists(), "the default answers file is removed after apply")
         saved = json.loads((self.root / ".project-map" / "descriptions.json").read_text(encoding="utf-8"))
         self.assertEqual(saved[first["id"]]["text"], "Handles orders.")
@@ -352,6 +355,33 @@ class CommandLineTest(unittest.TestCase):
         page = (self.root / ".project-map" / "project-map.html").read_text(encoding="utf-8")
         self.assertNotIn("/*__DATA__*/null", page)
         self.assertIn('"title":"Demo"', page)
+
+    def test_broken_hand_edited_files_stop_the_build(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            shutil.copytree(self.root, root)
+            self.run_script(BUILD_SCRIPT, str(root))
+            page = root / ".project-map" / "project-map.html"
+            good_page = page.read_text(encoding="utf-8")
+            for name in ("flows.json", "descriptions.json"):
+                broken = root / ".project-map" / name
+                broken.write_text('[{"id": "a", "title": ', encoding="utf-8")
+                output = self.run_script(BUILD_SCRIPT, str(root), check=False)
+                self.assertIn(f"Cannot build the page: {broken} is not valid JSON (", output)
+                self.assertIn("line 1 column", output)
+                self.assertEqual(page.read_text(encoding="utf-8"), good_page, "the previous page is kept")
+                broken.write_text("[]" if name == "flows.json" else "{}", encoding="utf-8")
+
+    def test_broken_answers_are_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            shutil.copytree(self.root, root)
+            answers = root / ".project-map" / "answers.json"
+            answers.write_text('{"app": "An app",}', encoding="utf-8")
+            output = self.run_script(DESCRIBE_SCRIPT, "apply", str(root), check=False)
+            self.assertIn("Cannot read answers:", output)
+            self.assertIn("is not valid JSON", output)
+            self.assertTrue(answers.exists(), "the answers are kept so they can be fixed")
 
     def test_missing_scan(self) -> None:
         with tempfile.TemporaryDirectory() as empty:

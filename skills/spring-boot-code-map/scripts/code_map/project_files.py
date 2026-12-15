@@ -125,7 +125,13 @@ def _maven_spring_boot_version(pom: str) -> Optional[str]:
 
 def _maven_java_version(pom: str) -> Optional[str]:
     version = _first_group(
-        pom, (r"<java\.version>([^<]+)</java\.version>", r"<maven\.compiler\.(?:source|release)>([^<]+)<")
+        pom,
+        (
+            r"<java\.version>([^<]+)</java\.version>",
+            r"<maven\.compiler\.(?:release|source)>([^<]+)<",
+            # <release>17</release> in the compiler plugin's configuration (not a ${...} placeholder)
+            r"(?s)<artifactId>maven-compiler-plugin</artifactId>(?:(?!</plugin>).)*?<(?:release|source)>([^<$]+)</",
+        ),
     )
     return version.strip() if version else None
 
@@ -138,8 +144,11 @@ def _gradle_java_version(build_file: str) -> Optional[str]:
     version = _first_group(
         build_file,
         (
-            r"(?:sourceCompatibility|languageVersion\.set\(JavaLanguageVersion\.of)\s*[=(]?\s*['\"]?"
+            # sourceCompatibility = '17' / JavaVersion.VERSION_17, and the toolchain in Groovy or Kotlin DSL:
+            # languageVersion.set(JavaLanguageVersion.of(21)), languageVersion = JavaLanguageVersion.of(21)
+            r"(?:sourceCompatibility|languageVersion\s*(?:=|\.set\()\s*JavaLanguageVersion\.of)\s*[=(]?\s*['\"]?"
             r"(?:JavaVersion\.VERSION_)?([\d_.]+)",
+            r"\brelease(?:\s*=|\.set\()\s*(\d+)",  # options.release = 17 on the compile task
         ),
     )
     return version.replace("_", ".") if version else None

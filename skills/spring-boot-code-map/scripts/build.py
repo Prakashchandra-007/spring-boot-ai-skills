@@ -12,7 +12,7 @@ import argparse
 import os
 import sys
 
-from code_map.json_files import read_json
+from code_map.json_files import read_hand_edited_json, read_json
 from code_map.page import render_page, viewer_descriptions, viewer_flows
 
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "viewer.html")
@@ -29,8 +29,14 @@ def main() -> None:
     data = read_json(os.path.join(folder, "data.json"))
     if data is None:
         sys.exit("No scan found. Run scan.py first.")
-    descriptions, outdated = viewer_descriptions(data, read_json(os.path.join(folder, "descriptions.json"), {}))
-    flows, broken_flows = viewer_flows(data, read_json(os.path.join(folder, "flows.json"), []))
+    try:
+        saved_descriptions = read_hand_edited_json(os.path.join(folder, "descriptions.json"), {})
+        saved_flows = read_hand_edited_json(os.path.join(folder, "flows.json"), [])
+    except ValueError as error:
+        # Building anyway would replace a good page with one that has no descriptions or flows.
+        sys.exit(f"Cannot build the page: {error}. Fix the file and run build.py again.")
+    descriptions, outdated = viewer_descriptions(data, saved_descriptions)
+    flows, broken_flows = viewer_flows(data, saved_flows)
     data["desc"] = descriptions
     data["flows"] = flows
     if args.title:
@@ -43,7 +49,11 @@ def main() -> None:
         output.write(page)
 
     size_mb = len(page.encode("utf-8")) / 1e6
-    broken = f" - flows with removed steps: {', '.join(broken_flows)}" if broken_flows else ""
+    broken = (
+        f" - flows to fix (steps whose function no longer exists, or no steps): {', '.join(broken_flows)}"
+        if broken_flows
+        else ""
+    )
     print(
         f"Wrote {page_path} ({size_mb:.1f} MB). {len(descriptions)} descriptions ({outdated} out of date), "
         f"{len(flows)} flows{broken}."

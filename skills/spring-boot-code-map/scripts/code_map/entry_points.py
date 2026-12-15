@@ -33,6 +33,7 @@ SCHEDULE_ATTRIBUTES = ("cron", "fixedRate", "fixedDelay", "fixedRateString", "fi
 DESTINATION_ATTRIBUTES = ("topics", "queues", "destination", "value")
 REQUEST_METHOD = re.compile(r"RequestMethod\.(\w+)")
 PATH_SEPARATOR = ", "  # between the paths of an endpoint mapped to several, e.g. "/a, /b"
+VERB_SEPARATOR = ", "  # between the verbs of an endpoint mapped to several, e.g. "GET, POST"
 
 
 def listened_event_types(method: ProjectMethod, args: str) -> List[str]:
@@ -66,7 +67,8 @@ class EntryPointReader:
     def endpoint(self, project_class: ProjectClass, method: ProjectMethod) -> Optional[Dict[str, str]]:
         """``{"verb": "GET", "path": "/orders/{id}"}`` for a request-mapped method, else None.
 
-        A method mapped to several paths (on the class or the method) gets them all, joined by ``PATH_SEPARATOR``.
+        A method mapped to several paths (on the class or the method) gets them all, joined by ``PATH_SEPARATOR``;
+        several verbs are joined by ``VERB_SEPARATOR``.
         """
         base_paths = [""]
         for name, args in project_class.annotations:
@@ -77,8 +79,9 @@ class EntryPointReader:
                 continue
             verb = HTTP_MAPPINGS[name]
             if verb is None:
-                declared = REQUEST_METHOD.search(args)
-                verb = declared.group(1) if declared else "ANY"
+                # method = {RequestMethod.GET, RequestMethod.POST} gives "GET, POST"; no method means any verb
+                declared = dict.fromkeys(REQUEST_METHOD.findall(args))
+                verb = VERB_SEPARATOR.join(declared) or "ANY"
             method_paths = self.mapping_paths(project_class, args)
             paths = [_join_paths(base_path, path) for base_path in base_paths for path in method_paths]
             return {"verb": verb, "path": PATH_SEPARATOR.join(dict.fromkeys(paths))}

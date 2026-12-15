@@ -19,6 +19,23 @@ def read_json(path: str, default: Any = None) -> Any:
         return default
 
 
+def read_hand_edited_json(path: str, default: Any = None) -> Any:
+    """Parsed content of a JSON file that people or the assistant edit, or ``default`` when it is missing.
+
+    Unlike ``read_json`` this raises ``ValueError`` naming the file and the place of the error when the file
+    exists but is not valid JSON, so a typo is reported instead of silently dropping the file's content.
+    """
+    if not os.path.isfile(path):
+        return default
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{path} is not UTF-8 text ({error})") from error
+    except ValueError as error:
+        raise ValueError(f"{path} is not valid JSON ({error})") from error
+
+
 def write_json(path: str, value: Any, indent: Optional[int] = None, sort_keys: bool = False) -> None:
     """Write JSON atomically: to a temporary file first, then renamed over ``path``.
 

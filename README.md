@@ -164,7 +164,13 @@ Open your assistant **inside your Spring Boot project** and ask in plain words.
 
 Then open **`.project-map/project-map.html`** in any browser. It is a single file: double-click it, no server needed.
 
-Add `.project-map/` to your `.gitignore`. Teams that want to share descriptions can commit `.project-map/descriptions.json` and `.project-map/flows.json` instead.
+Add `.project-map/` to your `.gitignore`. Teams that want to share descriptions and flows can ignore everything else in the folder instead:
+
+```gitignore
+.project-map/*
+!.project-map/descriptions.json
+!.project-map/flows.json
+```
 
 ### Mentor
 
@@ -253,7 +259,6 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 
 - Java only, not Kotlin or Groovy.
 - A call on the result of another call (`orders.load(id).total()`) is followed only while each call returns a project class: chains through `Optional`, collections, streams, other library types or inherited Spring Data methods (`repo.findById(id).orElseThrow()`) stop there.
-- `@RequestMapping(method = {GET, POST})` shows only the first verb. (Several paths, as in `@GetMapping({"/a", "/b"})`, are all shown.)
 - It is a fast text-based parser, not a compiler. It does not link reflection and `getBean(...)`, strategy maps or factories chosen at runtime, lambdas stored in variables, topic names built at runtime, pointcuts that use only `args` / `this` / `target`, or profile and `@ConditionalOn...` choices (unless you pass Actuator beans with `--beans`). When it can't decide between implementations, it shows all of them and says so instead of guessing.
 - Each class appears once per full name. If two files declare the same class (for example copies of one service kept side by side), the scan warns and shows only one of them; use `--exclude` to choose.
 - Code shown in the page is capped at 80 lines per function (change it with `--snippet-lines`, or leave code out with `--no-snippets`).
@@ -261,7 +266,7 @@ python3 $S/scan.py examples/demo-shop && python3 $S/build.py examples/demo-shop 
 ## FAQ
 
 **Does it work with old Spring Boot 1.x and 2.x projects?**
-Yes. It reads source code, not the running app, and it shows whether the project uses `javax.*` or `jakarta.*` so you know which generation you are in.
+Yes. It reads source code, not the running app, and it shows whether the project uses `javax.*` or `jakarta.*` so you know which generation you are in. The mentor also recognises plain Spring MVC apps (XML configuration, `web.xml`, no Spring Boot) and teaches through them.
 
 **How long does the first run take on a big project?**
 Scanning takes seconds. Writing descriptions takes longer because the assistant reads the code. It describes entry points first and builds the page after the first few batches, so the map is useful early. If more than about 600 items need a description, it asks whether to describe everything now or only entry points and services. Later updates only touch what changed.

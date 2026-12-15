@@ -376,6 +376,24 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(reader.endpoint(owner, get), {"verb": "GET", "path": "/v1/a, /v1/b, /v2/a, /v2/b"})
         self.assertEqual(reader.endpoint(owner, post), {"verb": "POST", "path": "/v1, /v2"})
 
+    def test_request_mapping_with_several_verbs_lists_them_all(self) -> None:
+        index = index_of(
+            """package p;
+            @RestController
+            class C {
+                @RequestMapping(path = "/s", method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.GET})
+                void both() {}
+                @RequestMapping(value = "/one", method = RequestMethod.PUT) void one() {}
+                @RequestMapping("/any") void any() {}
+            }"""
+        )
+        reader = EntryPointReader(ValueResolver(index, {}))
+        owner = index["p.C"]
+        both, one, any_verb = owner.methods
+        self.assertEqual(reader.endpoint(owner, both), {"verb": "GET, POST", "path": "/s"})
+        self.assertEqual(reader.endpoint(owner, one), {"verb": "PUT", "path": "/one"})
+        self.assertEqual(reader.endpoint(owner, any_verb), {"verb": "ANY", "path": "/any"})
+
     def test_mapping_path_forms(self) -> None:
         index = index_of('package p; class C { static final String P = "/p"; }')
         reader = EntryPointReader(ValueResolver(index, {"prefix": "/api"}))
@@ -428,6 +446,18 @@ class CrossLinkTest(unittest.TestCase):
         }
         self.assertEqual(link_feign_clients(classes, methods), 1)
         self.assertEqual(methods["F#call"]["calls"], [{"to": "C#create", "line": 9, "remote": True}])
+
+    def test_feign_client_matches_any_of_several_verbs(self) -> None:
+        classes = {"C": {"group": "billing"}, "F": {"group": "orders", "feign": "billing"}}
+        methods: Dict[str, Any] = {
+            "C#get": {"cls": "C", "endpoint": {"verb": "GET", "path": "/invoices"}, "calls": [], "line": 1},
+            "C#search": {"cls": "C", "endpoint": {"verb": "GET, POST", "path": "/search"}, "calls": [], "line": 1},
+            "F#search": {"cls": "F", "outbound": {"verb": "POST", "path": "/search"}, "calls": [], "line": 9},
+            "F#list": {"cls": "F", "outbound": {"verb": "POST, GET", "path": "/invoices"}, "calls": [], "line": 9},
+        }
+        self.assertEqual(link_feign_clients(classes, methods), 2)
+        self.assertEqual(methods["F#search"]["calls"], [{"to": "C#search", "line": 9, "remote": True}])
+        self.assertEqual(methods["F#list"]["calls"], [{"to": "C#get", "line": 9, "remote": True}])
 
     def test_feign_client_with_a_url_still_prefers_its_named_service(self) -> None:
         classes = {
