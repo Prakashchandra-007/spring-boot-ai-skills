@@ -1,6 +1,11 @@
 # Spring Boot AI Skills
 
+![Spring Boot AI Skills: understand a big Spring Boot codebase in minutes](docs/images/hero.png)
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-3776AB.svg)](#quick-start)
+[![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#privacy-what-stays-on-your-machine)
+[![Works offline](https://img.shields.io/badge/works-offline-6db33f.svg)](#privacy-what-stays-on-your-machine)
 
 Created by **Prakash Chandra Muduli** ([@Prakashchandra-007](https://github.com/Prakashchandra-007)).
 
@@ -13,7 +18,7 @@ They work with AI coding assistants that support `SKILL.md` skills, such as Clau
 | **[spring-boot-code-map](skills/spring-boot-code-map)** | Scans a Java / Spring Boot project and builds one offline HTML page you can click through: modules, classes, every function, who calls it, what it calls and the full flow, with a plain-English description on every box. Running it again re-parses only the files that changed and lists what is new. |
 | **[spring-boot-mentor](skills/spring-boot-mentor)** | Teaches Spring Boot with examples from your own project: explains annotations and errors, gives short lessons and practice tasks, reviews your code, quizzes you, and keeps a learning log. |
 
-![The system map of the demo shop](docs/screenshots/01-system-map.png)
+![A 30-second click-through of the code map: system, module, function, full flow, APIs, search and what changed](docs/images/demo.gif)
 
 **Try it without installing anything:** download [`examples/demo-shop-code-map.html`](examples/demo-shop-code-map.html) and open it in a browser. It is the map built for the small demo project in [`examples/demo-shop`](examples/demo-shop).
 
@@ -21,6 +26,7 @@ They work with AI coding assistants that support `SKILL.md` skills, such as Clau
 
 - [Quick start](#quick-start)
 - [What the code map shows](#what-the-code-map-shows)
+- [What the mentor does](#what-the-mentor-does)
 - [Install](#install)
 - [How to use](#how-to-use)
 - [Privacy: what stays on your machine](#privacy-what-stays-on-your-machine)
@@ -50,7 +56,9 @@ Open your assistant inside your Spring Boot project and ask: *"Create the code m
 
 ### 1. The whole system at a glance
 
-Each box is a business area (module), as in the screenshot above. Arrows mean "uses". Hover a box to see its dependencies and click it to open the module. Orange **changed** labels mark what changed since the last scan.
+![The system map of the demo shop](docs/screenshots/01-system-map.png)
+
+Each box is a business area (module). Arrows mean "uses". Hover a box to see its dependencies and click it to open the module. Orange **changed** labels mark what changed since the last scan.
 
 ### 2. Inside a module
 
@@ -109,6 +117,14 @@ Static call graphs usually stop where Spring wires things together at runtime. T
 Search class names, function names, API paths and descriptions. Press `/` to jump to the search box.
 
 ![Search](docs/screenshots/09-search.png)
+
+## What the mentor does
+
+Ask about an annotation, an error or a piece of your project, and the mentor answers with your own code: what it is, where your project uses it (file and line), how Spring handles it, what to watch out for, and what to learn next. It can also give short lessons, practice tasks and quizzes, and it keeps a learning log so it doesn't repeat what you already know.
+
+![An example mentor answer about the @Transactional self-invocation trap in the demo shop](docs/images/mentor-example.png)
+
+*An example of the kind of answer it gives, written for the demo shop. Real answers depend on your project and your assistant.*
 
 ## Install
 
@@ -291,7 +307,8 @@ skills/
 examples/
   demo-shop/              a small fictional Spring Boot shop to try it on
   demo-shop-code-map.html the map built for it (open in a browser)
-docs/screenshots/         the images in this README
+docs/screenshots/         screenshots of the code map used in this README
+docs/images/              banner, demo GIF and mentor example (sources in docs/images/source/)
 .github/workflows/        CI: tests, linters and the browser test
 ```
 

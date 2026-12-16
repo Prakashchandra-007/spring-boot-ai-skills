@@ -18,6 +18,9 @@
   later endpoint filter and home view changes.
 - The README was reorganised: a quick start, a complete table of contents, one copy of each screenshot, and
   wording checked against the current scripts and skills.
+- The README opens with a banner and a 30-second animated click-through of the demo map, and has a new
+  "What the mentor does" section with an example answer. The images and the scripts that make them are in
+  `docs/images/`.
 - Re-scans are faster: on macrozheng/mall a re-scan with no changes went from 2.8 s to 0.6 s.
 - Large projects scan faster (same output): aspect matching, picking between classes with the same name,
   linking message sends to listeners and removing annotations while parsing no longer compare everything

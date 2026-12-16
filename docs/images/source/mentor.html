@@ -1,0 +1,55 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b1220;font-family:Inter,"Segoe UI",Helvetica,Arial,sans-serif;padding:40px 48px;width:1280px;
+ background:radial-gradient(800px 500px at 100% 0%,#1d3a7a 0%,transparent 60%),radial-gradient(700px 500px at 0% 100%,#0f5132 0%,transparent 55%),#0b1220}
+.win{border-radius:14px;overflow:hidden;border:1px solid #ffffff26;box-shadow:0 30px 80px #000a;background:#111827}
+.bar{height:38px;background:#1f2937;display:flex;align-items:center;gap:8px;padding:0 16px;color:#9ca3af;font-size:14px}
+.bar i{width:12px;height:12px;border-radius:50%;background:#f87171}.bar i:nth-child(2){background:#fbbf24}.bar i:nth-child(3){background:#34d399}
+.bar span{margin-left:14px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.body{padding:26px 34px 30px;color:#e5e7eb;font-size:17px;line-height:1.55}
+.you{display:flex;gap:12px;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:14px 18px;font-size:18px;color:#f1f5f9}
+.you b{color:#60a5fa;font-family:ui-monospace,Menlo,Consolas,monospace}
+.who{margin:22px 0 10px;display:flex;align-items:center;gap:10px;color:#6ee7a8;font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.who .d{width:9px;height:9px;border-radius:50%;background:#6db33f;box-shadow:0 0 10px #6db33f}
+h4{color:#fbbf24;font-size:15px;letter-spacing:.04em;text-transform:uppercase;margin:16px 0 4px}
+code,.c{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;background:#0b1220;border:1px solid #1f2937;border-radius:5px;padding:1px 6px;color:#a5f3fc}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;line-height:1.6;background:#0b1220;border:1px solid #1f2937;border-radius:8px;padding:12px 16px;margin:8px 0;color:#d1d5db}
+pre .n{color:#6b7280;margin-right:14px}.hl{background:#f9731622;display:block;margin:0 -16px;padding:0 16px;border-left:3px solid #f97316}
+pre .a{color:#c084fc}.k{color:#93c5fd}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.note{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.box{border-radius:10px;padding:12px 16px;font-size:16px}
+.quiz{background:#60a5fa14;border:1px solid #60a5fa40}.log{background:#22c55e12;border:1px solid #22c55e40}
+.box b{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.quiz b{color:#93c5fd}.log b{color:#86efac}
+ul{margin:4px 0 0 20px}
+</style></head><body><div class="win">
+<div class="bar"><i></i><i></i><i></i><span>spring-boot-mentor · demo-shop</span></div>
+<div class="body">
+<div class="you"><b>&gt;</b>Why does <code>@Transactional</code> on cancelOrder() do nothing when the timer job cancels unpaid orders?</div>
+<div class="who"><span class="d"></span>Mentor</div>
+<div><b>In one line:</b> <code>cancelUnpaidOrders()</code> calls <code>cancelOrder()</code> on its own class, so the call never passes through Spring's proxy, and the transaction (and the <code>@Audited</code> aspect) are skipped.</div>
+<div class="two">
+<div>
+<h4>In your project</h4>
+<pre><span class="n">46</span><span class="a">@Transactional</span>
+<span class="n">47</span><span class="a">@Audited</span>(action = "CANCEL_ORDER")
+<span class="n">48</span><span class="k">public void</span> cancelOrder(Long id, String reason) {
+<span class="n">..</span>
+<span class="n">60</span><span class="k">public int</span> cancelUnpaidOrders() {
+<span class="n">61</span>  List&lt;Order&gt; stale = orderRepository.find…
+<span class="hl"><span class="n">62</span>  stale.forEach(o -&gt; cancelOrder(o.getId(), …));</span></pre>
+<div style="font-size:15px;color:#9ca3af">OrderServiceImpl.java · called every 15 minutes by OrderTimeoutJob</div>
+</div>
+<div>
+<h4>How it works (simple)</h4>
+Spring doesn't hand other classes your real <code>OrderServiceImpl</code>. It hands them a <i>wrapper</i> (a proxy) that starts the transaction, then calls your code. A call from <b>inside</b> the class goes straight to <code>this</code> and skips the wrapper.
+<h4>Watch out</h4>
+<ul><li>If <code>release()</code> fails after the refund, nothing is rolled back.</li><li>These cancellations never reach the audit log.</li></ul>
+<h4>Learn next</h4>Transaction propagation: what happens when one transactional method calls another.
+</div></div>
+<div class="note">
+<div class="box quiz"><b>Quick check</b><code>LoyaltyService.onOrderPlaced()</code> calls <code>addPoints()</code> the same way (LoyaltyService.java:10). Is <code>addPoints()</code> running in a transaction?</div>
+<div class="box log"><b>Learning log updated</b>Learning: <code>@Transactional</code> self-invocation trap, seen in OrderServiceImpl.cancelUnpaidOrders()</div>
+</div>
+</div></div></body></html>
